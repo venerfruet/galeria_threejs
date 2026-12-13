@@ -1,0 +1,67 @@
+<script type="module">
+  window.ExpoComponents = window.ExpoComponents || {};
+
+  window.ExpoComponents.createWings = ({ THREE, scene, createRoom }) => {
+    const group = new THREE.Group();
+
+    // Fronteiras do Éden: x de -12 a +12, z de -22.08 a -0.08, altura 9m
+    const edenHalfW = 12.0;
+    const edenNorthZ = -22.08;
+    const edenCenterZ = -11.08;
+    const wingDepth = 14.0;
+    const gapOffset = 0.05;
+
+    // Ala Leste - além da fronteira x = +12 do Éden
+    const eastWingWidth = 12;
+    const eastCenterX = edenHalfW + gapOffset + eastWingWidth / 2;
+    const eastWing = createRoom({
+      width: eastWingWidth,
+      height: 6,
+      depth: wingDepth,
+      x: eastCenterX,
+      z: edenCenterZ,
+      floorColor: "#3b281c",
+      wallColor: "#7c2d12",
+    });
+    group.add(eastWing);
+
+    const eastLight = new THREE.PointLight("#fb7185", 6.5, 24);
+    eastLight.position.set(eastCenterX, 5.2, edenCenterZ);
+    group.add(eastLight);
+
+    // Ala Oeste - além da fronteira x = -12 do Éden
+    const westWingWidth = 12;
+    const westCenterX = -(edenHalfW + gapOffset + westWingWidth / 2);
+    const westWing = createRoom({
+      width: westWingWidth,
+      height: 6,
+      depth: wingDepth,
+      x: westCenterX,
+      z: edenCenterZ,
+      floorColor: "#374151",
+      wallColor: "#64748b",
+    });
+    group.add(westWing);
+
+    const westLight = new THREE.PointLight("#f9a8d4", 6.5, 24);
+    westLight.position.set(westCenterX, 5.2, edenCenterZ);
+    group.add(westLight);
+
+    // Saída Norte - além da fronteira z = -22.08 do Éden
+    const northExitDepth = 6;
+    const northCenterZ = edenNorthZ - gapOffset - northExitDepth / 2;
+    const northExit = createRoom({
+      width: 4,
+      height: 6,
+      depth: northExitDepth,
+      x: 0,
+      z: northCenterZ,
+      floorColor: "#111827",
+      wallColor: "#374151",
+    });
+    group.add(northExit);
+
+    scene.add(group);
+    return group;
+  };
+</script>

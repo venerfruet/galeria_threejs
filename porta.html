@@ -1,0 +1,393 @@
+<script>
+  window.ExpoComponents = window.ExpoComponents || {};
+
+  window.ExpoComponents.createSlidingDoor = ({
+    THREE,
+    width = 3.1,
+    height = 4.95,
+    x = 0,
+    y = 0,
+    z = 0,
+    rotY = 0,
+    trackExtension = 2.4,
+    glassOpacity = 0.88,
+    initiallyOpen = false,
+    alwaysOpen = false,
+    alwaysRed = false,
+    alwaysGreen = false,
+    proximityOpen = true,
+    oneWay = false,
+    openFromSide = "front",
+    triggerRadius = 3.2,
+    unlocked = false,
+    showIndicator = true,
+  }) => {
+    const doorGroup = new THREE.Group();
+    doorGroup.position.set(x, y, z);
+    doorGroup.rotation.y = rotY;
+
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: "#1e1b18",
+      roughness: 0.35,
+      metalness: 0.78,
+    });
+
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: "#dfb446",
+      roughness: 0.24,
+      metalness: 0.86,
+    });
+
+    const smokedGlassMat = new THREE.MeshPhysicalMaterial({
+      color: "#121618",
+      roughness: 0.12,
+      metalness: 0.08,
+      transparent: true,
+      opacity: glassOpacity,
+      reflectivity: 0.85,
+      side: THREE.DoubleSide,
+    });
+
+    const stileW = 0.09;
+    const headerH = 0.11;
+    const frameDepth = 0.14;
+
+    const leftStile = new THREE.Mesh(
+      new THREE.BoxGeometry(stileW, height, frameDepth),
+      frameMat,
+    );
+    leftStile.position.set(-width / 2 + stileW / 2, height / 2, 0);
+
+    const rightStile = new THREE.Mesh(
+      new THREE.BoxGeometry(stileW, height, frameDepth),
+      frameMat,
+    );
+    rightStile.position.set(width / 2 - stileW / 2, height / 2, 0);
+
+    const topHeader = new THREE.Mesh(
+      new THREE.BoxGeometry(width, headerH, frameDepth),
+      frameMat,
+    );
+    topHeader.position.set(0, height - headerH / 2, 0);
+
+    const trackSpan = width + trackExtension;
+    const topTrackBrass = new THREE.Mesh(
+      new THREE.BoxGeometry(trackSpan, 0.045, frameDepth + 0.04),
+      brassMat,
+    );
+    topTrackBrass.position.set(0, height + 0.02, 0);
+
+    const topTrackHousing = new THREE.Mesh(
+      new THREE.BoxGeometry(trackSpan - 0.1, 0.075, frameDepth + 0.02),
+      frameMat,
+    );
+    topTrackHousing.position.set(0, height - 0.035, 0);
+
+    // Materiais das luzes do lado de dentro (+Z)
+    const redLampFrontMat = new THREE.MeshStandardMaterial({
+      color: "#450a0a",
+      emissive: "#ef4444",
+      emissiveIntensity: 0.9,
+      roughness: 0.25,
+      metalness: 0.1,
+    });
+
+    const greenLampFrontMat = new THREE.MeshStandardMaterial({
+      color: "#052e16",
+      emissive: "#22c55e",
+      emissiveIntensity: 0.0,
+      roughness: 0.25,
+      metalness: 0.1,
+    });
+
+    // Materiais das luzes do lado do corredor (-Z, quando rotY = Math.PI)
+    const redLampCorridorMat = new THREE.MeshStandardMaterial({
+      color: "#450a0a",
+      emissive: "#ef4444",
+      emissiveIntensity: 0.95,
+      roughness: 0.25,
+      metalness: 0.1,
+    });
+
+    const greenLampCorridorMat = new THREE.MeshStandardMaterial({
+      color: "#052e16",
+      emissive: "#22c55e",
+      emissiveIntensity: 0.0,
+      roughness: 0.25,
+      metalness: 0.1,
+    });
+
+    let indicatorGroup = null;
+    if (showIndicator) {
+      indicatorGroup = new THREE.Group();
+      const sideX = -width / 2 - 0.12;
+      const baseY = 1.65;
+      const frontZ = frameDepth / 2 + 0.025;
+      const backZ = -frameDepth / 2 - 0.025;
+
+      const housing = new THREE.Mesh(
+        new THREE.BoxGeometry(0.09, 0.22, frameDepth + 0.02),
+        frameMat,
+      );
+      housing.position.set(sideX, baseY, 0);
+
+      // Lado de dentro (+Z)
+      const redLampFront = new THREE.Mesh(
+        new THREE.SphereGeometry(0.028, 16, 16),
+        redLampFrontMat,
+      );
+      redLampFront.position.set(sideX, baseY + 0.05, frontZ);
+
+      const greenLampFront = new THREE.Mesh(
+        new THREE.SphereGeometry(0.028, 16, 16),
+        greenLampFrontMat,
+      );
+      greenLampFront.position.set(sideX, baseY - 0.05, frontZ);
+
+      // Lado do corredor (-Z)
+      const redLampCorridor = new THREE.Mesh(
+        new THREE.SphereGeometry(0.028, 16, 16),
+        redLampCorridorMat,
+      );
+      redLampCorridor.position.set(sideX, baseY + 0.05, backZ);
+
+      const greenLampCorridor = new THREE.Mesh(
+        new THREE.SphereGeometry(0.028, 16, 16),
+        greenLampCorridorMat,
+      );
+      greenLampCorridor.position.set(sideX, baseY - 0.05, backZ);
+
+      indicatorGroup.add(
+        housing,
+        redLampFront,
+        greenLampFront,
+        redLampCorridor,
+        greenLampCorridor,
+      );
+      doorGroup.add(indicatorGroup);
+    }
+
+    const leafW = (width - stileW * 2) / 2 + 0.02;
+    const leafH = height - headerH - 0.02;
+    const leafCenterY = leafH / 2 + 0.01;
+
+    const leftLeaf = new THREE.Group();
+    const leftClosedX = -leafW / 2;
+    const leftOpenX = leftClosedX - (leafW - 0.08);
+    leftLeaf.position.set(
+      initiallyOpen ? leftOpenX : leftClosedX,
+      leafCenterY,
+      0.005,
+    );
+
+    const leftGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(leafW, leafH),
+      smokedGlassMat,
+    );
+    const leftEdgeFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, leafH, 0.06),
+      frameMat,
+    );
+    leftEdgeFrame.position.set(leafW / 2 - 0.015, 0, 0);
+    const leftPull = new THREE.Mesh(
+      new THREE.BoxGeometry(0.024, 0.85, 0.045),
+      brassMat,
+    );
+    leftPull.position.set(leafW / 2 - 0.14, -0.35, 0.035);
+    leftLeaf.add(leftGlass, leftEdgeFrame, leftPull);
+
+    const rightLeaf = new THREE.Group();
+    const rightClosedX = leafW / 2;
+    const rightOpenX = rightClosedX + (leafW - 0.08);
+    rightLeaf.position.set(
+      initiallyOpen ? rightOpenX : rightClosedX,
+      leafCenterY,
+      -0.005,
+    );
+
+    const rightGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(leafW, leafH),
+      smokedGlassMat,
+    );
+    const rightEdgeFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, leafH, 0.06),
+      frameMat,
+    );
+    rightEdgeFrame.position.set(-leafW / 2 + 0.015, 0, 0);
+    const rightPull = new THREE.Mesh(
+      new THREE.BoxGeometry(0.024, 0.85, 0.045),
+      brassMat,
+    );
+    rightPull.position.set(-leafW / 2 + 0.14, -0.35, 0.035);
+    rightLeaf.add(rightGlass, rightEdgeFrame, rightPull);
+
+    doorGroup.add(
+      leftStile,
+      rightStile,
+      topHeader,
+      topTrackHousing,
+      topTrackBrass,
+      leftLeaf,
+      rightLeaf,
+    );
+
+    let doorObject = null;
+
+    const syncIndicator = (isOpen) => {
+      if (!indicatorGroup) return;
+
+      if (alwaysRed) {
+        [redLampCorridorMat, redLampFrontMat].forEach((mat) => {
+          mat.color.set("#ef4444");
+          mat.emissive.set("#ef4444");
+          mat.emissiveIntensity = 1.1;
+        });
+        [greenLampCorridorMat, greenLampFrontMat].forEach((mat) => {
+          mat.color.set("#14291d");
+          mat.emissive.set("#22c55e");
+          mat.emissiveIntensity = 0.0;
+        });
+        return;
+      }
+
+      if (alwaysGreen) {
+        [greenLampCorridorMat, greenLampFrontMat].forEach((mat) => {
+          mat.color.set("#22c55e");
+          mat.emissive.set("#22c55e");
+          mat.emissiveIntensity = 1.25;
+        });
+        [redLampCorridorMat, redLampFrontMat].forEach((mat) => {
+          mat.color.set("#3f1d1d");
+          mat.emissive.set("#ef4444");
+          mat.emissiveIntensity = 0.0;
+        });
+        return;
+      }
+
+      const isUnlocked = Boolean(doorObject?.unlocked);
+      const corridorGreenActive = isUnlocked || Boolean(isOpen);
+
+      if (corridorGreenActive) {
+        greenLampCorridorMat.color.set("#22c55e");
+        greenLampCorridorMat.emissive.set("#22c55e");
+        greenLampCorridorMat.emissiveIntensity = 1.25;
+
+        redLampCorridorMat.color.set("#3f1d1d");
+        redLampCorridorMat.emissive.set("#ef4444");
+        redLampCorridorMat.emissiveIntensity = 0.0;
+      } else {
+        redLampCorridorMat.color.set("#ef4444");
+        redLampCorridorMat.emissive.set("#ef4444");
+        redLampCorridorMat.emissiveIntensity = 1.05;
+
+        greenLampCorridorMat.color.set("#14291d");
+        greenLampCorridorMat.emissive.set("#22c55e");
+        greenLampCorridorMat.emissiveIntensity = 0.0;
+      }
+
+      // Lado de dentro (+Z): porta de via única mantém vermelho ativo e verde apagado
+      redLampFrontMat.color.set("#ef4444");
+      redLampFrontMat.emissive.set("#ef4444");
+      redLampFrontMat.emissiveIntensity = 1.05;
+
+      greenLampFrontMat.color.set("#14291d");
+      greenLampFrontMat.emissive.set("#22c55e");
+      greenLampFrontMat.emissiveIntensity = 0.0;
+    };
+
+    doorObject = {
+      group: doorGroup,
+      leftLeaf,
+      rightLeaf,
+      indicatorGroup,
+      width,
+      height,
+      proximityOpen,
+      oneWay,
+      openFromSide,
+      triggerRadius,
+      unlocked,
+      openProgress: initiallyOpen ? 1 : 0,
+      isOpen() {
+        return this.openProgress > 0.65;
+      },
+      setUnlocked(value) {
+        this.unlocked = Boolean(value);
+        syncIndicator(this.isOpen());
+      },
+      blocksPoint(pointX, pointZ, margin = 0.4) {
+        if (this.openProgress > 0.25) return false;
+
+        doorGroup.updateMatrixWorld(true);
+        const worldPos = new THREE.Vector3();
+        doorGroup.getWorldPosition(worldPos);
+
+        const localPoint = new THREE.Vector3(pointX, worldPos.y, pointZ);
+        doorGroup.worldToLocal(localPoint);
+
+        if (this.oneWay) {
+          const isBeyond =
+            this.openFromSide === "back"
+              ? localPoint.z > 0.15
+              : localPoint.z < -0.15;
+          if (isBeyond) return false;
+        }
+
+        const halfSpan = width / 2 + margin * 0.35;
+        const depthTolerance = 0.24 + margin * 0.5;
+
+        return (
+          Math.abs(localPoint.x) <= halfSpan &&
+          Math.abs(localPoint.z) <= depthTolerance
+        );
+      },
+      update(dt, targetPosition) {
+        const step = Math.min(1, (dt || 0.016) * 5.5);
+
+        let shouldOpen = false;
+        if (alwaysOpen) {
+          shouldOpen = true;
+        } else if (this.unlocked && this.proximityOpen && targetPosition) {
+          doorGroup.updateMatrixWorld(true);
+          const worldPos = new THREE.Vector3();
+          doorGroup.getWorldPosition(worldPos);
+
+          const dist = targetPosition.distanceTo(worldPos);
+          if (dist < this.triggerRadius) {
+            if (!this.oneWay) {
+              shouldOpen = true;
+            } else {
+              const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(
+                doorGroup.quaternion,
+              );
+              const toTarget = new THREE.Vector3()
+                .subVectors(targetPosition, worldPos)
+                .setY(0);
+
+              if (toTarget.lengthSq() > 0.0001) {
+                toTarget.normalize();
+                const alignment = toTarget.dot(normal);
+                shouldOpen =
+                  this.openFromSide === "back" ? alignment < 0 : alignment > 0;
+              }
+            }
+          }
+        }
+
+        const goal = shouldOpen ? 1 : 0;
+        this.openProgress += (goal - this.openProgress) * step;
+
+        leftLeaf.position.x =
+          leftClosedX + (leftOpenX - leftClosedX) * this.openProgress;
+        rightLeaf.position.x =
+          rightClosedX + (rightOpenX - rightClosedX) * this.openProgress;
+
+        syncIndicator(this.isOpen());
+      },
+    };
+
+    syncIndicator(initiallyOpen);
+
+    return doorObject;
+  };
+</script>

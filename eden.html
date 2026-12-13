@@ -1,0 +1,559 @@
+<script type="module">
+  window.ExpoComponents = window.ExpoComponents || {};
+
+  window.ExpoComponents.createEden = ({ THREE, scene, createRoom, camera }) => {
+    const group = new THREE.Group();
+
+    // Volume: 24m (X) x 9m (Y) x 22m (Z), borda sul em z = -0.08 sem invadir o corredor
+    const width = 24;
+    const height = 9;
+    const depth = 22;
+    const centerX = 0;
+    const centerZ = -11.08;
+
+    const baseRoom = createRoom({
+      width,
+      height,
+      depth,
+      x: centerX,
+      z: centerZ,
+      floorColor: "#0a1c13",
+      wallColor: "#091a24",
+    });
+
+    const toRemove = [];
+    baseRoom.traverse((child) => {
+      if (child.isMesh) {
+        toRemove.push(child);
+      }
+    });
+    toRemove.forEach((mesh) => {
+      mesh.parent?.remove(mesh);
+    });
+    group.add(baseRoom);
+
+    // 1. Textura de parede escura com micro-relevo
+    const wallCanvas = document.createElement("canvas");
+    wallCanvas.width = 256;
+    wallCanvas.height = 256;
+    const wCtx = wallCanvas.getContext("2d");
+
+    const wallBumpCanvas = document.createElement("canvas");
+    wallBumpCanvas.width = 256;
+    wallBumpCanvas.height = 256;
+    const wbCtx = wallBumpCanvas.getContext("2d");
+
+    wCtx.fillStyle = "#081720";
+    wCtx.fillRect(0, 0, 256, 256);
+
+    wbCtx.fillStyle = "#808080";
+    wbCtx.fillRect(0, 0, 256, 256);
+
+    wCtx.strokeStyle = "#0f2736";
+    wCtx.lineWidth = 2;
+    wbCtx.strokeStyle = "#b0b0b0";
+    wbCtx.lineWidth = 2;
+
+    for (let y = 0; y < 256; y += 64) {
+      for (let x = 0; x < 256; x += 64) {
+        wCtx.strokeRect(x + 6, y + 6, 52, 52);
+        wbCtx.strokeRect(x + 6, y + 6, 52, 52);
+      }
+    }
+
+    const wImg = wCtx.getImageData(0, 0, 256, 256);
+    const wbImg = wbCtx.getImageData(0, 0, 256, 256);
+    for (let i = 0; i < wImg.data.length; i += 4) {
+      const grain = Math.floor(Math.random() * 12) - 6;
+      wImg.data[i] = Math.max(0, Math.min(255, wImg.data[i] + grain));
+      wImg.data[i + 1] = Math.max(0, Math.min(255, wImg.data[i + 1] + grain));
+      wImg.data[i + 2] = Math.max(0, Math.min(255, wImg.data[i + 2] + grain));
+
+      const bVal = Math.max(0, Math.min(255, wbImg.data[i] + grain * 2));
+      wbImg.data[i] = bVal;
+      wbImg.data[i + 1] = bVal;
+      wbImg.data[i + 2] = bVal;
+    }
+    wCtx.putImageData(wImg, 0, 0);
+    wbCtx.putImageData(wbImg, 0, 0);
+
+    const petrolWallMap = new THREE.CanvasTexture(wallCanvas);
+    petrolWallMap.colorSpace = THREE.SRGBColorSpace;
+    petrolWallMap.wrapS = THREE.RepeatWrapping;
+    petrolWallMap.wrapT = THREE.RepeatWrapping;
+    petrolWallMap.repeat.set(12, 6);
+
+    const petrolWallBump = new THREE.CanvasTexture(wallBumpCanvas);
+    petrolWallBump.wrapS = THREE.RepeatWrapping;
+    petrolWallBump.wrapT = THREE.RepeatWrapping;
+    petrolWallBump.repeat.set(12, 6);
+
+    const petrolWallMat = new THREE.MeshStandardMaterial({
+      map: petrolWallMap,
+      bumpMap: petrolWallBump,
+      bumpScale: 0.01,
+      roughness: 0.9,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+
+    const lowerPetrolMat = new THREE.MeshStandardMaterial({
+      color: "#051017",
+      bumpMap: petrolWallBump,
+      bumpScale: 0.012,
+      roughness: 0.88,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    });
+
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: "#c99e36",
+      roughness: 0.3,
+      metalness: 0.82,
+    });
+
+    const darkFrameMat = new THREE.MeshStandardMaterial({
+      color: "#141210",
+      roughness: 0.4,
+      metalness: 0.75,
+    });
+
+    // 2. Piso espesso estilo carpete denso / grama artificial + base de assentamento
+    const turfCanvas = document.createElement("canvas");
+    turfCanvas.width = 256;
+    turfCanvas.height = 256;
+    const tCtx = turfCanvas.getContext("2d");
+    const tImg = tCtx.createImageData(256, 256);
+
+    const turfBumpCanvas = document.createElement("canvas");
+    turfBumpCanvas.width = 256;
+    turfBumpCanvas.height = 256;
+    const tbCtx = turfBumpCanvas.getContext("2d");
+    const tbImg = tbCtx.createImageData(256, 256);
+
+    for (let k = 0; k < tImg.data.length; k += 4) {
+      const tuft = Math.random();
+      const shade = tuft > 0.65 ? 18 : tuft > 0.3 ? 11 : 6;
+      tImg.data[k] = Math.floor(shade * 0.45);
+      tImg.data[k + 1] = shade + 6;
+      tImg.data[k + 2] = Math.floor(shade * 0.65);
+      tImg.data[k + 3] = 255;
+
+      const hVal = Math.floor(tuft * 255);
+      tbImg.data[k] = hVal;
+      tbImg.data[k + 1] = hVal;
+      tbImg.data[k + 2] = hVal;
+      tbImg.data[k + 3] = 255;
+    }
+    tCtx.putImageData(tImg, 0, 0);
+    tbCtx.putImageData(tbImg, 0, 0);
+
+    const turfMap = new THREE.CanvasTexture(turfCanvas);
+    turfMap.colorSpace = THREE.SRGBColorSpace;
+    turfMap.wrapS = THREE.RepeatWrapping;
+    turfMap.wrapT = THREE.RepeatWrapping;
+    turfMap.repeat.set(48, 44);
+
+    const turfBump = new THREE.CanvasTexture(turfBumpCanvas);
+    turfBump.wrapS = THREE.RepeatWrapping;
+    turfBump.wrapT = THREE.RepeatWrapping;
+    turfBump.repeat.set(48, 44);
+
+    const thickTurfCarpetMat = new THREE.MeshStandardMaterial({
+      map: turfMap,
+      bumpMap: turfBump,
+      bumpScale: 0.045,
+      roughness: 0.97,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+
+    // Camada espessa do carpete/grama artificial (10 cm de espessura visual)
+    const floorMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(width + 0.2, 0.1, depth + 0.2),
+      thickTurfCarpetMat,
+    );
+    floorMesh.position.set(centerX, 0.02, centerZ);
+    group.add(floorMesh);
+
+    // Anel/soquete escuro sob a escultura para sensação de peso e assentamento
+    const seatingRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.35, 2.55, 0.07, 36),
+      new THREE.MeshStandardMaterial({
+        color: "#050a07",
+        bumpMap: turfBump,
+        bumpScale: 0.03,
+        roughness: 0.98,
+        metalness: 0.0,
+      }),
+    );
+    seatingRing.position.set(centerX, 0.045, centerZ);
+    group.add(seatingRing);
+
+    // 3. Paredes e portas automáticas das alas (abrem ao aproximar e liberam passagem)
+    const dadoHeight = 2.25;
+    const portalWidth = 3.1;
+    const portalHeight = 5.15;
+    const wingDoors = [];
+
+    const createWallSegment = (segW, xPos, yPos, zPos, rotY, includeDado) => {
+      const seg = new THREE.Group();
+      seg.position.set(xPos, yPos, zPos);
+
+      const overlapW = segW + 0.01;
+      const lower = new THREE.Mesh(
+        new THREE.BoxGeometry(overlapW, dadoHeight, 0.06),
+        lowerPetrolMat,
+      );
+      lower.position.y = dadoHeight / 2;
+
+      const upperH = height - dadoHeight;
+      const upper = new THREE.Mesh(
+        new THREE.BoxGeometry(overlapW, upperH, 0.06),
+        petrolWallMat,
+      );
+      upper.position.y = dadoHeight + upperH / 2;
+
+      seg.add(lower, upper);
+
+      if (includeDado) {
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(overlapW, 0.065, 0.09),
+          brassMat,
+        );
+        rail.position.y = dadoHeight;
+        seg.add(rail);
+      }
+
+      seg.rotation.y = rotY;
+      return seg;
+    };
+
+    const createOpenPortalSurround = (totalSpan, xPos, zPos, rotY) => {
+      const wallHolder = new THREE.Group();
+      wallHolder.position.set(xPos, 0, zPos);
+      wallHolder.rotation.y = rotY;
+
+      const sideSpan = (totalSpan - portalWidth) / 2;
+      if (sideSpan > 0.01) {
+        wallHolder.add(
+          createWallSegment(
+            sideSpan,
+            -portalWidth / 2 - sideSpan / 2,
+            0,
+            0,
+            0,
+            true,
+          ),
+          createWallSegment(
+            sideSpan,
+            portalWidth / 2 + sideSpan / 2,
+            0,
+            0,
+            0,
+            true,
+          ),
+        );
+      }
+
+      const topH = height - portalHeight;
+      if (topH > 0.01) {
+        const topWall = new THREE.Mesh(
+          new THREE.BoxGeometry(portalWidth + 0.02, topH, 0.06),
+          petrolWallMat,
+        );
+        topWall.position.set(0, portalHeight + topH / 2, 0);
+        wallHolder.add(topWall);
+      }
+
+      const jambW = 0.08;
+      const jambDepth = 0.12;
+      const leftJamb = new THREE.Mesh(
+        new THREE.BoxGeometry(jambW, portalHeight, jambDepth),
+        darkFrameMat,
+      );
+      leftJamb.position.set(
+        -portalWidth / 2 - jambW / 2 + 0.01,
+        portalHeight / 2,
+        0,
+      );
+
+      const rightJamb = new THREE.Mesh(
+        new THREE.BoxGeometry(jambW, portalHeight, jambDepth),
+        darkFrameMat,
+      );
+      rightJamb.position.set(
+        portalWidth / 2 + jambW / 2 - 0.01,
+        portalHeight / 2,
+        0,
+      );
+
+      const lintel = new THREE.Mesh(
+        new THREE.BoxGeometry(portalWidth + jambW * 2, 0.08, jambDepth),
+        darkFrameMat,
+      );
+      lintel.position.set(0, portalHeight + 0.04, 0);
+
+      const lintelBrass = new THREE.Mesh(
+        new THREE.BoxGeometry(
+          portalWidth + jambW * 2 + 0.02,
+          0.025,
+          jambDepth + 0.02,
+        ),
+        brassMat,
+      );
+      lintelBrass.position.set(0, portalHeight + 0.085, 0);
+
+      wallHolder.add(leftJamb, rightJamb, lintel, lintelBrass);
+      return wallHolder;
+    };
+
+    const createWingSlidingDoor = (xPos, zPos, rotY) => {
+      const createSlidingDoor = window.ExpoComponents?.createSlidingDoor;
+      if (createSlidingDoor) {
+        const wingDoor = createSlidingDoor({
+          THREE,
+          width: portalWidth,
+          height: portalHeight,
+          x: xPos,
+          y: 0,
+          z: zPos,
+          rotY,
+          trackExtension: 2.4,
+          glassOpacity: 0.25,
+          initiallyOpen: false,
+          alwaysOpen: false,
+          alwaysGreen: true,
+          proximityOpen: true,
+          openDistance: 4.2,
+          oneWay: false,
+          unlocked: true,
+          showIndicator: true,
+        });
+
+        wingDoors.push(wingDoor);
+        return wingDoor.group;
+      }
+
+      return new THREE.Group();
+    };
+
+    const createSideWingWall = (totalSpan, xPos, zPos, rotY) => {
+      const wallHolder = new THREE.Group();
+      wallHolder.position.set(xPos, 0, zPos);
+      wallHolder.rotation.y = rotY;
+
+      const sideSpan = (totalSpan - portalWidth) / 2;
+      wallHolder.add(
+        createWallSegment(
+          sideSpan,
+          -portalWidth / 2 - sideSpan / 2,
+          0,
+          0,
+          0,
+          true,
+        ),
+        createWallSegment(
+          sideSpan,
+          portalWidth / 2 + sideSpan / 2,
+          0,
+          0,
+          0,
+          true,
+        ),
+      );
+
+      const topH = height - portalHeight;
+      const topWall = new THREE.Mesh(
+        new THREE.BoxGeometry(portalWidth + 0.02, topH, 0.06),
+        petrolWallMat,
+      );
+      topWall.position.set(0, portalHeight + topH / 2, 0);
+      wallHolder.add(topWall);
+
+      const lintelTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(portalWidth + 0.02, 0.04, 0.085),
+        brassMat,
+      );
+      lintelTrim.position.set(0, portalHeight + 0.02, 0);
+      wallHolder.add(lintelTrim);
+
+      wallHolder.add(createWingSlidingDoor(0, 0.02, 0));
+      return wallHolder;
+    };
+
+    group.add(
+      createWallSegment(width, centerX, 0, centerZ - depth / 2, 0, true),
+      createOpenPortalSurround(width, centerX, centerZ + depth / 2, Math.PI),
+      createSideWingWall(depth, centerX - width / 2, centerZ, Math.PI / 2),
+      createSideWingWall(depth, centerX + width / 2, centerZ, -Math.PI / 2),
+    );
+
+    // 4. Dois candelabros/arandelas por parede em ambiente bem escuro
+    const sconceHolderGeo = new THREE.BoxGeometry(0.14, 0.24, 0.14);
+    const sconceArmGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.28, 10);
+    const sconceCandleGeo = new THREE.CylinderGeometry(0.032, 0.038, 0.18, 12);
+    const sconceFlameGeo = new THREE.SphereGeometry(0.045, 10, 10);
+
+    const flameMat = new THREE.MeshStandardMaterial({
+      color: "#fff4d6",
+      emissive: "#ffae38",
+      emissiveIntensity: 2.2,
+      roughness: 0.2,
+    });
+
+    const addWallSconce = (x, y, z, rotY, addLight) => {
+      const sconce = new THREE.Group();
+      sconce.position.set(x, y, z);
+      sconce.rotation.y = rotY;
+
+      const backplate = new THREE.Mesh(sconceHolderGeo, brassMat);
+      backplate.position.set(0, 0, 0.07);
+
+      const arm = new THREE.Mesh(sconceArmGeo, brassMat);
+      arm.rotation.x = Math.PI / 2.3;
+      arm.position.set(0, -0.02, 0.2);
+
+      const candle = new THREE.Mesh(sconceCandleGeo, darkFrameMat);
+      candle.position.set(0, 0.08, 0.31);
+
+      const flame = new THREE.Mesh(sconceFlameGeo, flameMat);
+      flame.position.set(0, 0.2, 0.31);
+
+      sconce.add(backplate, arm, candle, flame);
+
+      if (addLight) {
+        const ptLight = new THREE.PointLight("#ffbe5c", 1.35, 9.5, 1.9);
+        ptLight.position.set(0, 0.25, 0.45);
+        sconce.add(ptLight);
+      }
+
+      group.add(sconce);
+    };
+
+    const sconceY = 3.2;
+    const northZ = centerZ - depth / 2 + 0.04;
+    const southZ = centerZ + depth / 2 - 0.04;
+    const westX = centerX - width / 2 + 0.04;
+    const eastX = centerX + width / 2 - 0.04;
+
+    // Parede Norte (2 arandelas)
+    addWallSconce(-6.5, sconceY, northZ, 0, true);
+    addWallSconce(6.5, sconceY, northZ, 0, true);
+
+    // Parede Sul (2 arandelas nas laterais do portal)
+    addWallSconce(-6.5, sconceY, southZ, Math.PI, true);
+    addWallSconce(6.5, sconceY, southZ, Math.PI, true);
+
+    // Parede Oeste (2 arandelas afastadas da porta central)
+    addWallSconce(westX, sconceY, centerZ - 6.2, Math.PI / 2, true);
+    addWallSconce(westX, sconceY, centerZ + 6.2, Math.PI / 2, true);
+
+    // Parede Leste (2 arandelas afastadas da porta central)
+    addWallSconce(eastX, sconceY, centerZ - 6.2, -Math.PI / 2, true);
+    addWallSconce(eastX, sconceY, centerZ + 6.2, -Math.PI / 2, true);
+
+    // 5. Barreiras de exposição (postes com cordão) ao redor da escultura
+    const stanchionBaseGeo = new THREE.CylinderGeometry(0.16, 0.18, 0.05, 16);
+    const stanchionPostGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.88, 12);
+    const stanchionTopGeo = new THREE.SphereGeometry(0.052, 12, 12);
+
+    const ropeMat = new THREE.MeshStandardMaterial({
+      color: "#7f1d1d",
+      roughness: 0.85,
+      metalness: 0.05,
+    });
+
+    const barrierHalfX = 2.85;
+    const barrierHalfZ = 2.85;
+
+    const barrierPts = [
+      new THREE.Vector3(-barrierHalfX, 0.07, centerZ - barrierHalfZ),
+      new THREE.Vector3(barrierHalfX, 0.07, centerZ - barrierHalfZ),
+      new THREE.Vector3(barrierHalfX, 0.07, centerZ + barrierHalfZ),
+      new THREE.Vector3(-barrierHalfX, 0.07, centerZ + barrierHalfZ),
+    ];
+
+    barrierPts.forEach((pt) => {
+      const postGroup = new THREE.Group();
+      postGroup.position.copy(pt);
+
+      const base = new THREE.Mesh(stanchionBaseGeo, darkFrameMat);
+      base.position.y = 0.025;
+
+      const pole = new THREE.Mesh(stanchionPostGeo, brassMat);
+      pole.position.y = 0.46;
+
+      const finial = new THREE.Mesh(stanchionTopGeo, brassMat);
+      finial.position.y = 0.92;
+
+      postGroup.add(base, pole, finial);
+      group.add(postGroup);
+    });
+
+    for (let i = 0; i < barrierPts.length; i++) {
+      const a = barrierPts[i];
+      const b = barrierPts[(i + 1) % barrierPts.length];
+
+      const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+      mid.y = a.y + 0.66;
+
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(a.x, a.y + 0.78, a.z),
+        mid,
+        new THREE.Vector3(b.x, b.y + 0.78, b.z),
+      ]);
+
+      const ropeMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 14, 0.024, 8, false),
+        ropeMat,
+      );
+      group.add(ropeMesh);
+    }
+
+    // 6. Teto bem escuro e iluminação geral quase apagada para o destaque da escultura
+    const mainCeiling = new THREE.Mesh(
+      new THREE.BoxGeometry(width + 0.2, 0.14, depth + 0.2),
+      new THREE.MeshStandardMaterial({
+        color: "#040a0e",
+        roughness: 0.94,
+        metalness: 0.02,
+        side: THREE.DoubleSide,
+      }),
+    );
+    mainCeiling.position.set(centerX, height + 0.07, centerZ);
+    group.add(mainCeiling);
+
+    const edenMainLight = new THREE.PointLight("#ffd699", 0.15, 20, 2);
+    edenMainLight.position.set(centerX, height - 0.6, centerZ);
+    group.add(edenMainLight);
+
+    const doorWorldPos = new THREE.Vector3();
+
+    const updateWingDoors = (dt, activeCamera) => {
+      const cam = activeCamera || camera || scene?.camera;
+      if (!cam?.position) return;
+
+      wingDoors.forEach((door) => {
+        if (!door) return;
+        if (door.group) {
+          door.group.updateMatrixWorld(true);
+          door.group.getWorldPosition(doorWorldPos);
+          const dist = cam.position.distanceTo(doorWorldPos);
+          if (typeof door.update === "function") {
+            door.update(dt, cam.position);
+          }
+          void dist;
+        } else if (typeof door.update === "function") {
+          door.update(dt, cam.position);
+        }
+      });
+    };
+
+    group.userData.update = updateWingDoors;
+    window.ExpoComponents.updateEdenDoors = updateWingDoors;
+
+    scene.add(group);
+    return group;
+  };
+</script>

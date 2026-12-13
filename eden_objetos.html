@@ -1,0 +1,117 @@
+<script type="module">
+  import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js";
+  import { MeshoptDecoder } from "https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.module.js";
+
+  window.ExpoComponents = window.ExpoComponents || {};
+
+  window.ExpoComponents.createEdenInstallations = ({
+    THREE,
+    scene,
+    edenGroup,
+  }) => {
+    const parent = edenGroup || scene;
+    const installationsGroup = new THREE.Group();
+    installationsGroup.name = "EdenInstallations";
+    parent.add(installationsGroup);
+
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+
+    const stairUrl =
+      "https://raw.githubusercontent.com/venerfruet/galeria_threejs/main/escadaeden_final.glb";
+
+    const targetHeightMeters = 6.0;
+    const centerX = 0;
+    const centerZ = -11.08;
+
+    // Iluminação focada na própria escultura-luminária dentro do salão escuro
+    const lampShadeLight = new THREE.PointLight("#ffd285", 9.0, 11.5, 1.75);
+    lampShadeLight.position.set(centerX, 4.6, centerZ);
+    installationsGroup.add(lampShadeLight);
+
+    const stairSelfGlowLight = new THREE.PointLight("#ffe5b4", 3.5, 7.5, 1.85);
+    stairSelfGlowLight.position.set(centerX, 2.3, centerZ + 1.1);
+    installationsGroup.add(stairSelfGlowLight);
+
+    const bulbMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshStandardMaterial({
+        color: "#fff7e6",
+        emissive: "#ffbe55",
+        emissiveIntensity: 2.0,
+        roughness: 0.2,
+      }),
+    );
+    bulbMesh.position.set(centerX, 4.85, centerZ);
+    installationsGroup.add(bulbMesh);
+
+    loader.load(
+      stairUrl,
+      (gltf) => {
+        const stair = gltf.scene;
+
+        stair.position.set(centerX, 0.06, centerZ);
+        stair.rotation.set(0, 0, 0);
+        stair.scale.set(1, 1, 1);
+
+        stair.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(stair);
+        const rawSize = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+
+        if (rawSize.y > 0.0001 && Number.isFinite(rawSize.y)) {
+          const uniformScale = targetHeightMeters / rawSize.y;
+          stair.scale.setScalar(uniformScale);
+        }
+
+        stair.updateMatrixWorld(true);
+        const scaledBox = new THREE.Box3().setFromObject(stair);
+        if (Number.isFinite(scaledBox.min.y)) {
+          stair.position.y += 0.06 - scaledBox.min.y;
+        }
+
+        stair.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+
+            if (child.material && "emissive" in child.material) {
+              const mat = child.material.clone();
+              mat.emissive = new THREE.Color("#26190b");
+              mat.emissiveIntensity = 0.22;
+              child.material = mat;
+            }
+          }
+        });
+
+        installationsGroup.add(stair);
+
+        stair.updateMatrixWorld(true);
+        const finalBox = new THREE.Box3().setFromObject(stair);
+        const boxCenter = new THREE.Vector3();
+        finalBox.getCenter(boxCenter);
+
+        const lampY = finalBox.max.y - (finalBox.max.y - finalBox.min.y) * 0.22;
+        bulbMesh.position.set(boxCenter.x, lampY + 0.18, boxCenter.z);
+        lampShadeLight.position.set(boxCenter.x, lampY, boxCenter.z);
+        stairSelfGlowLight.position.set(
+          boxCenter.x,
+          boxCenter.y * 0.85,
+          boxCenter.z + 1.0,
+        );
+      },
+      undefined,
+      () => {},
+    );
+
+    const update = (_dt, _camera) => {};
+
+    installationsGroup.userData.update = update;
+    window.ExpoComponents.updateEdenInstallations = update;
+
+    return {
+      group: installationsGroup,
+      update,
+    };
+  };
+</script>

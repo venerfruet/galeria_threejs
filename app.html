@@ -1,0 +1,456 @@
+<script type="module">
+  import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js";
+  import Stats from "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/stats.module.js";
+
+  const $ = (selector, scope = document) => scope.querySelector(selector);
+  const $$ = (selector, scope = document) => [
+    ...scope.querySelectorAll(selector),
+  ];
+
+  const state = {
+    hasTicket: false,
+    modalOpen: true,
+    isMobile:
+      matchMedia("(pointer: coarse)").matches || "ontouchstart" in window,
+    audioCtx: null,
+    controls: {
+      moveForward: false,
+      moveBackward: false,
+      moveLeft: false,
+      moveRight: false,
+      turnLeft: false,
+      turnRight: false,
+    },
+    player: {
+      x: 0,
+      y: 2.45,
+      z: 17.2,
+      yaw: 0,
+      moveSpeed: 4.5,
+      turnSpeed: 1.85,
+    },
+  };
+
+  const elements = {
+    container: $("#scene-container"),
+    modal: $("#ticket-modal"),
+    btnAccept: $("#btn-accept-ticket"),
+    btnCancel: $("#btn-cancel-ticket"),
+    mobileControls: $("#mobile-controls"),
+  };
+
+  const stats = new Stats();
+  stats.showPanel(0);
+  stats.dom.style.position = "fixed";
+  stats.dom.style.top = "8px";
+  stats.dom.style.left = "8px";
+  stats.dom.style.zIndex = "15";
+  document.body.appendChild(stats.dom);
+
+  const gpuHud = document.createElement("div");
+  gpuHud.id = "gpu-stats-hud";
+  document.body.appendChild(gpuHud);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#0b0d10");
+  scene.fog = new THREE.Fog("#0b0d10", 18, 52);
+
+  const camera = new THREE.PerspectiveCamera(
+    68,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    140,
+  );
+  camera.rotation.order = "YXZ";
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: false,
+    powerPreference: "low-power",
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.style.outline = "none";
+  elements.container?.appendChild(renderer.domElement);
+
+  const focusCanvas = () => {
+    try {
+      renderer.domElement.focus({ preventScroll: true });
+    } catch {
+      renderer.domElement.focus();
+    }
+  };
+
+  const ambientLight = new THREE.AmbientLight("#ffffff", 0.55);
+  scene.add(ambientLight);
+
+  const createRoom = ({
+    width,
+    height,
+    depth,
+    x,
+    z,
+    floorColor,
+    wallColor,
+  }) => {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, depth),
+      new THREE.MeshStandardMaterial({ color: floorColor, roughness: 0.85 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    group.add(floor);
+
+    const ceiling = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, depth),
+      new THREE.MeshStandardMaterial({ color: "#141820", roughness: 0.9 }),
+    );
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = height;
+    group.add(ceiling);
+
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: wallColor,
+      roughness: 0.8,
+      side: THREE.DoubleSide,
+    });
+
+    const markers = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, depth)),
+      new THREE.LineBasicMaterial({
+        color: "#ffffff",
+        transparent: true,
+        opacity: 0.16,
+      }),
+    );
+    markers.position.y = height / 2;
+    group.add(markers);
+
+    const trim = new THREE.Mesh(
+      new THREE.BoxGeometry(width - 0.06, 0.12, depth - 0.06),
+      wallMat,
+    );
+    trim.position.y = 0.06;
+    group.add(trim);
+
+    scene.add(group);
+    return group;
+  };
+
+  const components = window.ExpoComponents || {};
+
+  const mountComponent = (name, factory, { onResult = null } = {}) => {
+    if (typeof factory !== "function") {
+      return null;
+    }
+    const result = factory({ THREE, scene, createRoom, camera });
+    onResult?.(result);
+    return result;
+  };
+
+  let corridorDoor = null;
+  let galleryDoor = null;
+  mountComponent("createCorridor", components.createCorridor, {
+    onResult: (res) => {
+      corridorDoor = res?.door || res?.userData?.door || null;
+      galleryDoor = res?.galleryDoor || res?.userData?.galleryDoor || null;
+    },
+  });
+
+  let edenRoom = null;
+  mountComponent("createEden", components.createEden, {
+    onResult: (res) => {
+      edenRoom = res || null;
+    },
+  });
+
+  mountComponent("createWings", components.createWings);
+
+  let edenInstallations = null;
+  mountComponent(
+    "createEdenInstallations",
+    components.createEdenInstallations,
+    {
+      onResult: (res) => {
+        edenInstallations = res || null;
+      },
+    },
+  );
+
+  const openAccessModal = () => {
+    if (state.hasTicket) {
+      return;
+    }
+    state.modalOpen = true;
+    elements.modal?.classList.remove("hidden");
+  };
+
+  const closeAccessModal = () => {
+    state.modalOpen = false;
+    elements.modal?.classList.add("hidden");
+    if (state.isMobile) {
+      elements.mobileControls?.classList.remove("hidden");
+    }
+    focusCanvas();
+  };
+
+  const unlockAudioAndFullscreen = async () => {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass && !state.audioCtx) {
+      state.audioCtx = new AudioContextClass();
+    }
+    if (state.audioCtx?.state === "suspended") {
+      await state.audioCtx.resume();
+    }
+
+    const rootEl = document.documentElement;
+    if (!document.fullscreenElement && rootEl.requestFullscreen) {
+      try {
+        await rootEl.requestFullscreen();
+      } catch {
+        // Ignora bloqueio de fullscreen no iframe
+      }
+    }
+  };
+
+  const issueTicket = async () => {
+    await unlockAudioAndFullscreen();
+    state.hasTicket = true;
+
+    if (corridorDoor?.setUnlocked) {
+      corridorDoor.setUnlocked(true);
+    }
+    if (galleryDoor?.setUnlocked) {
+      galleryDoor.setUnlocked(true);
+    }
+
+    closeAccessModal();
+  };
+
+  const isWalkable = (x, z) => {
+    const margin = 0.45;
+
+    if (galleryDoor?.blocksPoint?.(x, z, margin)) {
+      if (!state.hasTicket) {
+        openAccessModal();
+      }
+      return false;
+    }
+
+    const edenCenterZ = -11.08;
+    const barrierHalfX = 2.85 + margin;
+    const barrierHalfZ = 2.85 + margin;
+    const insideSculptureBarrier =
+      Math.abs(x - 0) < barrierHalfX &&
+      Math.abs(z - edenCenterZ) < barrierHalfZ;
+
+    if (insideSculptureBarrier) {
+      return false;
+    }
+
+    const inCorridor =
+      x >= -2.2 + margin &&
+      x <= 2.2 - margin &&
+      z >= -0.08 &&
+      z <= 18.0 - margin;
+
+    const inEdenCube =
+      x >= -12.0 + margin &&
+      x <= 12.0 - margin &&
+      z >= -22.08 + margin &&
+      z <= -0.08;
+
+    const inEastWing =
+      x >= 12.0 - margin &&
+      x <= 24.05 - margin &&
+      z >= -12.63 + margin &&
+      z <= -9.53 - margin;
+
+    const inWestWing =
+      x >= -24.05 + margin &&
+      x <= -12.0 + margin &&
+      z >= -12.63 + margin &&
+      z <= -9.53 - margin;
+
+    const inNorthExit =
+      x >= -2.0 + margin &&
+      x <= 2.0 - margin &&
+      z >= -28.13 + margin &&
+      z <= -22.08;
+
+    return inCorridor || inEdenCube || inEastWing || inWestWing || inNorthExit;
+  };
+
+  const setupControls = () => {
+    if (state.modalOpen) {
+      elements.modal?.classList.remove("hidden");
+    }
+
+    $$("[data-action]", elements.mobileControls || document).forEach((btn) => {
+      const { action } = btn.dataset;
+
+      const press = (event) => {
+        event.preventDefault();
+        if (state.modalOpen || !action) return;
+        state.controls[action] = true;
+        btn.classList.add("active");
+        focusCanvas();
+      };
+
+      const release = () => {
+        if (!action) return;
+        state.controls[action] = false;
+        btn.classList.remove("active");
+      };
+
+      btn.addEventListener("pointerdown", press);
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointerleave", release);
+      btn.addEventListener("pointercancel", release);
+    });
+
+    const keyMap = {
+      KeyW: "moveForward",
+      ArrowUp: "moveForward",
+      KeyS: "moveBackward",
+      ArrowDown: "moveBackward",
+      KeyA: "moveLeft",
+      KeyD: "moveRight",
+      ArrowLeft: "turnLeft",
+      ArrowRight: "turnRight",
+      KeyQ: "turnLeft",
+      KeyE: "turnRight",
+    };
+
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        const action = keyMap[event.code];
+        if (state.modalOpen || !action) return;
+        state.controls[action] = true;
+      },
+      true,
+    );
+
+    window.addEventListener(
+      "keyup",
+      (event) => {
+        const action = keyMap[event.code];
+        if (!action) return;
+        state.controls[action] = false;
+      },
+      true,
+    );
+
+    let isDragging = false;
+    let lastX = 0;
+
+    renderer.domElement.addEventListener("pointerdown", (event) => {
+      if (state.modalOpen) return;
+      focusCanvas();
+
+      if (!state.isMobile) {
+        isDragging = true;
+        lastX = event.clientX;
+      }
+    });
+
+    window.addEventListener("pointermove", (event) => {
+      if (!isDragging || state.modalOpen) return;
+      const deltaX = event.clientX - lastX;
+      lastX = event.clientX;
+      state.player.yaw -= deltaX * 0.004;
+    });
+
+    window.addEventListener("pointerup", () => {
+      isDragging = false;
+    });
+
+    elements.btnCancel?.addEventListener("click", closeAccessModal);
+    elements.btnAccept?.addEventListener("click", issueTicket);
+  };
+
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  const clock = new THREE.Clock();
+  let hudAccum = 0;
+
+  const animate = () => {
+    requestAnimationFrame(animate);
+    stats.begin();
+
+    const delta = Math.min(clock.getDelta(), 0.05);
+
+    if (!state.modalOpen) {
+      const { controls, player } = state;
+
+      if (controls.turnLeft) player.yaw += player.turnSpeed * delta;
+      if (controls.turnRight) player.yaw -= player.turnSpeed * delta;
+
+      const forwardInput =
+        Number(controls.moveForward) - Number(controls.moveBackward);
+      const strafeInput =
+        Number(controls.moveRight) - Number(controls.moveLeft);
+
+      if (forwardInput !== 0 || strafeInput !== 0) {
+        const sin = Math.sin(player.yaw);
+        const cos = Math.cos(player.yaw);
+
+        const moveX =
+          (-sin * forwardInput + cos * strafeInput) * player.moveSpeed * delta;
+        const moveZ =
+          (-cos * forwardInput - sin * strafeInput) * player.moveSpeed * delta;
+
+        const nextX = player.x + moveX;
+        const nextZ = player.z + moveZ;
+
+        if (isWalkable(nextX, player.z)) player.x = nextX;
+        if (isWalkable(player.x, nextZ)) player.z = nextZ;
+      }
+    }
+
+    camera.position.set(state.player.x, state.player.y, state.player.z);
+    camera.rotation.y = state.player.yaw;
+
+    if (corridorDoor?.update) {
+      corridorDoor.update(delta, camera.position);
+    }
+    if (galleryDoor?.update) {
+      galleryDoor.update(delta, camera.position);
+    }
+    if (typeof window.ExpoComponents?.updateEdenDoors === "function") {
+      window.ExpoComponents.updateEdenDoors(delta, camera);
+    } else if (typeof edenRoom?.userData?.update === "function") {
+      edenRoom.userData.update(delta, camera);
+    }
+    if (typeof edenInstallations?.update === "function") {
+      edenInstallations.update(delta, camera);
+    } else if (
+      typeof window.ExpoComponents?.updateEdenInstallations === "function"
+    ) {
+      window.ExpoComponents.updateEdenInstallations(delta, camera);
+    }
+
+    renderer.render(scene, camera);
+
+    hudAccum += delta;
+    if (hudAccum >= 0.25) {
+      hudAccum = 0;
+      const { calls, triangles } = renderer.info.render;
+      const { geometries, textures } = renderer.info.memory;
+      gpuHud.textContent = `calls:${calls} tris:${triangles} geo:${geometries} tex:${textures}`;
+    }
+
+    stats.end();
+  };
+
+  setupControls();
+  animate();
+</script>

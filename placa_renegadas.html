@@ -1,0 +1,161 @@
+<script>
+  window.ExpoComponents = window.ExpoComponents || {};
+
+  window.ExpoComponents.createRenegadasPlaque = ({
+    THREE,
+    width = 2.6,
+    height = 1.05,
+    x = 0,
+    y = 2.25,
+    z = 0,
+    rotY = 0,
+  }) => {
+    const plaqueGroup = new THREE.Group();
+    plaqueGroup.position.set(x, y, z);
+    plaqueGroup.rotation.y = rotY;
+
+    const drawPlaqueCanvas = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1536;
+      canvas.height = 620;
+      const ctx = canvas.getContext("2d");
+
+      // Fundo escuro elegante
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      bgGrad.addColorStop(0, "#191614");
+      bgGrad.addColorStop(1, "#0f0d0c");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Moldura interna dourada sutil
+      ctx.strokeStyle = "#dfb446";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
+
+      ctx.strokeStyle = "rgba(223, 180, 70, 0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
+
+      // Cabeçalho / Tag da exposição
+      ctx.fillStyle = "#dfb446";
+      ctx.font = "600 26px sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText("EXPOSIÇÃO • AS RENEGADAS", 76, 66);
+
+      // Linha divisória fina
+      ctx.strokeStyle = "rgba(244, 235, 214, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(76, 112);
+      ctx.lineTo(canvas.width - 76, 112);
+      ctx.stroke();
+
+      // Títulos das três obras
+      ctx.fillStyle = "#f7f1e3";
+      ctx.font = "700 32px Georgia, serif";
+      ctx.fillText(
+        "STAIRWAY TO HEAVEN  ·  LIKE A VIRGIN  ·  SMELLS LIKE TEEN SPIRIT",
+        76,
+        136,
+      );
+
+      // Texto curatorial com quebra de linha automática
+      const bodyText =
+        "Toda grande canção guarda dois lados: o hino consagrado que virou hit nas multidões e o peso que ficou nos bastidores de quem a criou. Nesta galeria, três clássicos mundiais servem de ponto de partida para explorar o paradoxo das obras que conquistaram o público, mas acabaram renegadas ou evitadas por seus próprios artistas.";
+
+      ctx.fillStyle = "#ded5c5";
+      ctx.font = "400 30px sans-serif";
+
+      const maxWidth = canvas.width - 152;
+      const lineHeight = 44;
+      const words = bodyText.split(" ");
+      let line = "";
+      let cursorY = 206;
+
+      for (let i = 0; i < words.length; i++) {
+        const testLine = line ? `${line} ${words[i]}` : words[i];
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth && line) {
+          ctx.fillText(line, 76, cursorY);
+          line = words[i];
+          cursorY += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line) {
+        ctx.fillText(line, 76, cursorY);
+      }
+
+      // Rodapé discreto
+      ctx.fillStyle = "#a89d8b";
+      ctx.font = "italic 24px Georgia, serif";
+      ctx.fillText(
+        "O sucesso público versus o atrito criativo nos bastidores",
+        76,
+        canvas.height - 76,
+      );
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      texture.needsUpdate = true;
+      return texture;
+    };
+
+    const backingMat = new THREE.MeshStandardMaterial({
+      color: "#1b1815",
+      roughness: 0.4,
+      metalness: 0.75,
+    });
+
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: "#dfb446",
+      roughness: 0.25,
+      metalness: 0.86,
+    });
+
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: drawPlaqueCanvas(),
+      roughness: 0.55,
+      metalness: 0.05,
+    });
+
+    const depth = 0.045;
+
+    // Corpo traseiro da placa
+    const backingMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(width + 0.08, height + 0.08, depth),
+      backingMat,
+    );
+    backingMesh.position.z = -depth / 2;
+
+    // Friso dourado fino ao redor
+    const topBar = new THREE.Mesh(
+      new THREE.BoxGeometry(width + 0.1, 0.02, 0.015),
+      trimMat,
+    );
+    topBar.position.set(0, height / 2 + 0.04, 0.004);
+
+    const bottomBar = new THREE.Mesh(
+      new THREE.BoxGeometry(width + 0.1, 0.02, 0.015),
+      trimMat,
+    );
+    bottomBar.position.set(0, -height / 2 - 0.04, 0.004);
+
+    // Face com o Canvas 2D
+    const faceMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height),
+      faceMat,
+    );
+    faceMesh.position.z = 0.003;
+
+    plaqueGroup.add(backingMesh, topBar, bottomBar, faceMesh);
+
+    return {
+      group: plaqueGroup,
+      faceMesh,
+    };
+  };
+</script>

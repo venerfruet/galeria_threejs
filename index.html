@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Exposição em T</title>
+    <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
+    <script>
+      eruda.init();
+    </script>
+    <?!= include('styles'); ?>
+  </head>
+  <body>
+    <div id="scene-container"></div>
+
+    <div id="ticket-modal" class="modal" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <h2>aviso de privacidade e acesso</h2>
+        <p>
+          no corredor de entrada você pode circular livremente. este aplicativo
+          utiliza execução de mídia e áudio espacial, além da exibição em tela
+          cheia para melhorar a imersão. ao continuar e entrar na exposição,
+          você concorda com o uso de mídia e tela cheia e libera o acesso às
+          alas.
+        </p>
+        <div class="modal-actions">
+          <button id="btn-cancel-ticket" type="button">
+            continuar no corredor
+          </button>
+          <button id="btn-accept-ticket" type="button">
+            continuar e entrar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mobile-controls" class="hidden">
+      <div class="control-group">
+        <button type="button" data-action="moveLeft" aria-label="esquerda">
+          ◄
+        </button>
+        <button type="button" data-action="moveRight" aria-label="direita">
+          ►
+        </button>
+      </div>
+
+      <div class="control-group">
+        <button type="button" data-action="moveForward" aria-label="frente">
+          ▲
+        </button>
+        <button type="button" data-action="moveBackward" aria-label="trás">
+          ▼
+        </button>
+      </div>
+
+      <div class="control-group">
+        <button
+          type="button"
+          data-action="turnLeft"
+          aria-label="girar esquerda"
+        >
+          ↺
+        </button>
+        <button
+          type="button"
+          data-action="turnRight"
+          aria-label="girar direita"
+        >
+          ↻
+        </button>
+      </div>
+    </div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+          "meshoptimizer": "https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.module.js"
+        }
+      }
+    </script>
+
+    <?!= include('placa_renegadas'); ?>
+    <?!= include('porta'); ?>
+    <?!= include('corredor'); ?>
+    <?!= include('eden'); ?>
+    <?!= include('eden_objetos'); ?>
+    <?!= include('alas'); ?>
+    <?!= include('app'); ?>
+  </body>
+</html>
