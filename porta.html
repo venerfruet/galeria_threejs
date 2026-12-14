@@ -10,7 +10,7 @@
     z = 0,
     rotY = 0,
     trackExtension = 2.4,
-    glassOpacity = 0.88,
+    glassOpacity = 0.56,
     initiallyOpen = false,
     alwaysOpen = false,
     alwaysRed = false,
@@ -21,6 +21,8 @@
     triggerRadius = 3.2,
     unlocked = false,
     showIndicator = true,
+    twinSides = false,
+    wallGap = 0.24,
   }) => {
     const doorGroup = new THREE.Group();
     doorGroup.position.set(x, y, z);
@@ -39,18 +41,19 @@
     });
 
     const smokedGlassMat = new THREE.MeshPhysicalMaterial({
-      color: "#121618",
-      roughness: 0.12,
-      metalness: 0.08,
+      color: "#14191b",
+      roughness: 0.28,
+      metalness: 0.04,
       transparent: true,
       opacity: glassOpacity,
-      reflectivity: 0.85,
+      reflectivity: 0.35,
+      depthWrite: false,
       side: THREE.DoubleSide,
     });
 
     const stileW = 0.09;
     const headerH = 0.11;
-    const frameDepth = 0.14;
+    const frameDepth = twinSides ? Math.max(0.18, wallGap) : 0.14;
 
     const leftStile = new THREE.Mesh(
       new THREE.BoxGeometry(stileW, height, frameDepth),
@@ -70,20 +73,47 @@
     );
     topHeader.position.set(0, height - headerH / 2, 0);
 
+    doorGroup.add(leftStile, rightStile, topHeader);
+
     const trackSpan = width + trackExtension;
-    const topTrackBrass = new THREE.Mesh(
-      new THREE.BoxGeometry(trackSpan, 0.045, frameDepth + 0.04),
-      brassMat,
-    );
-    topTrackBrass.position.set(0, height + 0.02, 0);
 
-    const topTrackHousing = new THREE.Mesh(
-      new THREE.BoxGeometry(trackSpan - 0.1, 0.075, frameDepth + 0.02),
-      frameMat,
-    );
-    topTrackHousing.position.set(0, height - 0.035, 0);
+    const addTrackSetAtZ = (zPos) => {
+      const topBrass = new THREE.Mesh(
+        new THREE.BoxGeometry(trackSpan, 0.045, 0.12),
+        brassMat,
+      );
+      topBrass.position.set(0, height + 0.02, zPos);
 
-    // Materiais das luzes do lado de dentro (+Z)
+      const topHousing = new THREE.Mesh(
+        new THREE.BoxGeometry(trackSpan - 0.1, 0.075, 0.1),
+        frameMat,
+      );
+      topHousing.position.set(0, height - 0.035, zPos);
+
+      const bottomRail = new THREE.Mesh(
+        new THREE.BoxGeometry(trackSpan, 0.024, 0.1),
+        frameMat,
+      );
+      bottomRail.position.set(0, 0.012, zPos);
+
+      const bottomBrassStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(trackSpan, 0.008, 0.03),
+        brassMat,
+      );
+      bottomBrassStrip.position.set(0, 0.026, zPos);
+
+      doorGroup.add(topBrass, topHousing, bottomRail, bottomBrassStrip);
+    };
+
+    const sideOffsetZ = twinSides ? Math.max(0.18, wallGap / 2 + 0.05) : 0;
+
+    if (twinSides) {
+      addTrackSetAtZ(sideOffsetZ);
+      addTrackSetAtZ(-sideOffsetZ);
+    } else {
+      addTrackSetAtZ(0);
+    }
+
     const redLampFrontMat = new THREE.MeshStandardMaterial({
       color: "#450a0a",
       emissive: "#ef4444",
@@ -100,7 +130,6 @@
       metalness: 0.1,
     });
 
-    // Materiais das luzes do lado do corredor (-Z, quando rotY = Math.PI)
     const redLampCorridorMat = new THREE.MeshStandardMaterial({
       color: "#450a0a",
       emissive: "#ef4444",
@@ -120,42 +149,41 @@
     let indicatorGroup = null;
     if (showIndicator) {
       indicatorGroup = new THREE.Group();
-      const sideX = -width / 2 - 0.12;
+      const sideX = -width / 2 - 0.13;
       const baseY = 1.65;
-      const frontZ = frameDepth / 2 + 0.025;
-      const backZ = -frameDepth / 2 - 0.025;
+      const lampZOffset = twinSides
+        ? sideOffsetZ + 0.06
+        : frameDepth / 2 + 0.025;
 
       const housing = new THREE.Mesh(
-        new THREE.BoxGeometry(0.09, 0.22, frameDepth + 0.02),
+        new THREE.BoxGeometry(0.1, 0.24, lampZOffset * 2 + 0.04),
         frameMat,
       );
       housing.position.set(sideX, baseY, 0);
 
-      // Lado de dentro (+Z)
       const redLampFront = new THREE.Mesh(
-        new THREE.SphereGeometry(0.028, 16, 16),
+        new THREE.SphereGeometry(0.03, 14, 14),
         redLampFrontMat,
       );
-      redLampFront.position.set(sideX, baseY + 0.05, frontZ);
+      redLampFront.position.set(sideX, baseY + 0.055, lampZOffset);
 
       const greenLampFront = new THREE.Mesh(
-        new THREE.SphereGeometry(0.028, 16, 16),
+        new THREE.SphereGeometry(0.03, 14, 14),
         greenLampFrontMat,
       );
-      greenLampFront.position.set(sideX, baseY - 0.05, frontZ);
+      greenLampFront.position.set(sideX, baseY - 0.055, lampZOffset);
 
-      // Lado do corredor (-Z)
       const redLampCorridor = new THREE.Mesh(
-        new THREE.SphereGeometry(0.028, 16, 16),
+        new THREE.SphereGeometry(0.03, 14, 14),
         redLampCorridorMat,
       );
-      redLampCorridor.position.set(sideX, baseY + 0.05, backZ);
+      redLampCorridor.position.set(sideX, baseY + 0.055, -lampZOffset);
 
       const greenLampCorridor = new THREE.Mesh(
-        new THREE.SphereGeometry(0.028, 16, 16),
+        new THREE.SphereGeometry(0.03, 14, 14),
         greenLampCorridorMat,
       );
-      greenLampCorridor.position.set(sideX, baseY - 0.05, backZ);
+      greenLampCorridor.position.set(sideX, baseY - 0.055, -lampZOffset);
 
       indicatorGroup.add(
         housing,
@@ -168,68 +196,94 @@
     }
 
     const leafW = (width - stileW * 2) / 2 + 0.02;
-    const leafH = height - headerH - 0.02;
-    const leafCenterY = leafH / 2 + 0.01;
+    const leafH = height - headerH - 0.04;
+    const leafCenterY = leafH / 2 + 0.025;
 
-    const leftLeaf = new THREE.Group();
-    const leftClosedX = -leafW / 2;
-    const leftOpenX = leftClosedX - (leafW - 0.08);
-    leftLeaf.position.set(
-      initiallyOpen ? leftOpenX : leftClosedX,
-      leafCenterY,
-      0.005,
-    );
+    const leafPairs = [];
 
-    const leftGlass = new THREE.Mesh(
-      new THREE.PlaneGeometry(leafW, leafH),
-      smokedGlassMat,
-    );
-    const leftEdgeFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(0.03, leafH, 0.06),
-      frameMat,
-    );
-    leftEdgeFrame.position.set(leafW / 2 - 0.015, 0, 0);
-    const leftPull = new THREE.Mesh(
-      new THREE.BoxGeometry(0.024, 0.85, 0.045),
-      brassMat,
-    );
-    leftPull.position.set(leafW / 2 - 0.14, -0.35, 0.035);
-    leftLeaf.add(leftGlass, leftEdgeFrame, leftPull);
+    const createLeafPairAtZ = (zPlane, faceSign = 1) => {
+      const leftLeaf = new THREE.Group();
+      const leftClosedX = -leafW / 2;
+      const leftOpenX = leftClosedX - (leafW - 0.08);
+      leftLeaf.position.set(
+        initiallyOpen ? leftOpenX : leftClosedX,
+        leafCenterY,
+        zPlane,
+      );
 
-    const rightLeaf = new THREE.Group();
-    const rightClosedX = leafW / 2;
-    const rightOpenX = rightClosedX + (leafW - 0.08);
-    rightLeaf.position.set(
-      initiallyOpen ? rightOpenX : rightClosedX,
-      leafCenterY,
-      -0.005,
-    );
+      const leftGlass = new THREE.Mesh(
+        new THREE.PlaneGeometry(leafW, leafH),
+        smokedGlassMat,
+      );
+      const leftEdgeFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, leafH, 0.06),
+        frameMat,
+      );
+      leftEdgeFrame.position.set(leafW / 2 - 0.015, 0, 0);
 
-    const rightGlass = new THREE.Mesh(
-      new THREE.PlaneGeometry(leafW, leafH),
-      smokedGlassMat,
-    );
-    const rightEdgeFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(0.03, leafH, 0.06),
-      frameMat,
-    );
-    rightEdgeFrame.position.set(-leafW / 2 + 0.015, 0, 0);
-    const rightPull = new THREE.Mesh(
-      new THREE.BoxGeometry(0.024, 0.85, 0.045),
-      brassMat,
-    );
-    rightPull.position.set(-leafW / 2 + 0.14, -0.35, 0.035);
-    rightLeaf.add(rightGlass, rightEdgeFrame, rightPull);
+      const leftBrassEdge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.014, leafH, 0.068),
+        brassMat,
+      );
+      leftBrassEdge.position.set(leafW / 2 - 0.004, 0, 0);
 
-    doorGroup.add(
-      leftStile,
-      rightStile,
-      topHeader,
-      topTrackHousing,
-      topTrackBrass,
-      leftLeaf,
-      rightLeaf,
-    );
+      const leftPull = new THREE.Mesh(
+        new THREE.BoxGeometry(0.024, 0.85, 0.045),
+        brassMat,
+      );
+      leftPull.position.set(leafW / 2 - 0.14, -0.35, faceSign * 0.035);
+      leftLeaf.add(leftGlass, leftEdgeFrame, leftBrassEdge, leftPull);
+
+      const rightLeaf = new THREE.Group();
+      const rightClosedX = leafW / 2;
+      const rightOpenX = rightClosedX + (leafW - 0.08);
+      rightLeaf.position.set(
+        initiallyOpen ? rightOpenX : rightClosedX,
+        leafCenterY,
+        zPlane,
+      );
+
+      const rightGlass = new THREE.Mesh(
+        new THREE.PlaneGeometry(leafW, leafH),
+        smokedGlassMat,
+      );
+      const rightEdgeFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, leafH, 0.06),
+        frameMat,
+      );
+      rightEdgeFrame.position.set(-leafW / 2 + 0.015, 0, 0);
+
+      const rightBrassEdge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.014, leafH, 0.068),
+        brassMat,
+      );
+      rightBrassEdge.position.set(-leafW / 2 + 0.004, 0, 0);
+
+      const rightPull = new THREE.Mesh(
+        new THREE.BoxGeometry(0.024, 0.85, 0.045),
+        brassMat,
+      );
+      rightPull.position.set(-leafW / 2 + 0.14, -0.35, faceSign * 0.035);
+      rightLeaf.add(rightGlass, rightEdgeFrame, rightBrassEdge, rightPull);
+
+      doorGroup.add(leftLeaf, rightLeaf);
+
+      leafPairs.push({
+        leftLeaf,
+        rightLeaf,
+        leftClosedX,
+        leftOpenX,
+        rightClosedX,
+        rightOpenX,
+      });
+    };
+
+    if (twinSides) {
+      createLeafPairAtZ(sideOffsetZ, 1);
+      createLeafPairAtZ(-sideOffsetZ, -1);
+    } else {
+      createLeafPairAtZ(0.005, 1);
+    }
 
     let doorObject = null;
 
@@ -265,40 +319,35 @@
       }
 
       const isUnlocked = Boolean(doorObject?.unlocked);
-      const corridorGreenActive = isUnlocked || Boolean(isOpen);
+      const greenActive = isUnlocked || Boolean(isOpen);
 
-      if (corridorGreenActive) {
-        greenLampCorridorMat.color.set("#22c55e");
-        greenLampCorridorMat.emissive.set("#22c55e");
-        greenLampCorridorMat.emissiveIntensity = 1.25;
+      [greenLampCorridorMat, greenLampFrontMat].forEach((mat) => {
+        if (greenActive) {
+          mat.color.set("#22c55e");
+          mat.emissive.set("#22c55e");
+          mat.emissiveIntensity = 1.25;
+        } else {
+          mat.color.set("#14291d");
+          mat.emissive.set("#22c55e");
+          mat.emissiveIntensity = 0.0;
+        }
+      });
 
-        redLampCorridorMat.color.set("#3f1d1d");
-        redLampCorridorMat.emissive.set("#ef4444");
-        redLampCorridorMat.emissiveIntensity = 0.0;
-      } else {
-        redLampCorridorMat.color.set("#ef4444");
-        redLampCorridorMat.emissive.set("#ef4444");
-        redLampCorridorMat.emissiveIntensity = 1.05;
-
-        greenLampCorridorMat.color.set("#14291d");
-        greenLampCorridorMat.emissive.set("#22c55e");
-        greenLampCorridorMat.emissiveIntensity = 0.0;
-      }
-
-      // Lado de dentro (+Z): porta de via única mantém vermelho ativo e verde apagado
-      redLampFrontMat.color.set("#ef4444");
-      redLampFrontMat.emissive.set("#ef4444");
-      redLampFrontMat.emissiveIntensity = 1.05;
-
-      greenLampFrontMat.color.set("#14291d");
-      greenLampFrontMat.emissive.set("#22c55e");
-      greenLampFrontMat.emissiveIntensity = 0.0;
+      [redLampCorridorMat, redLampFrontMat].forEach((mat) => {
+        if (greenActive) {
+          mat.color.set("#3f1d1d");
+          mat.emissive.set("#ef4444");
+          mat.emissiveIntensity = 0.0;
+        } else {
+          mat.color.set("#ef4444");
+          mat.emissive.set("#ef4444");
+          mat.emissiveIntensity = 1.05;
+        }
+      });
     };
 
     doorObject = {
       group: doorGroup,
-      leftLeaf,
-      rightLeaf,
       indicatorGroup,
       width,
       height,
@@ -334,7 +383,8 @@
         }
 
         const halfSpan = width / 2 + margin * 0.35;
-        const depthTolerance = 0.24 + margin * 0.5;
+        const depthTolerance =
+          (twinSides ? sideOffsetZ + 0.12 : 0.24) + margin * 0.5;
 
         return (
           Math.abs(localPoint.x) <= halfSpan &&
@@ -377,10 +427,14 @@
         const goal = shouldOpen ? 1 : 0;
         this.openProgress += (goal - this.openProgress) * step;
 
-        leftLeaf.position.x =
-          leftClosedX + (leftOpenX - leftClosedX) * this.openProgress;
-        rightLeaf.position.x =
-          rightClosedX + (rightOpenX - rightClosedX) * this.openProgress;
+        leafPairs.forEach((pair) => {
+          pair.leftLeaf.position.x =
+            pair.leftClosedX +
+            (pair.leftOpenX - pair.leftClosedX) * this.openProgress;
+          pair.rightLeaf.position.x =
+            pair.rightClosedX +
+            (pair.rightOpenX - pair.rightClosedX) * this.openProgress;
+        });
 
         syncIndicator(this.isOpen());
       },

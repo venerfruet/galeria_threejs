@@ -4,12 +4,12 @@
   window.ExpoComponents.createEden = ({ THREE, scene, createRoom, camera }) => {
     const group = new THREE.Group();
 
-    // Volume: 24m (X) x 9m (Y) x 22m (Z), borda sul em z = -0.08 sem invadir o corredor
-    const width = 24;
+    // Volume ampliado em 50% em X e Z, mantendo altura 9m e borda sul em z = -0.08
+    const width = 36;
     const height = 9;
-    const depth = 22;
+    const depth = 33;
     const centerX = 0;
-    const centerZ = -11.08;
+    const centerZ = -16.58;
 
     const baseRoom = createRoom({
       width,
@@ -81,12 +81,12 @@
     petrolWallMap.colorSpace = THREE.SRGBColorSpace;
     petrolWallMap.wrapS = THREE.RepeatWrapping;
     petrolWallMap.wrapT = THREE.RepeatWrapping;
-    petrolWallMap.repeat.set(12, 6);
+    petrolWallMap.repeat.set(16, 6);
 
     const petrolWallBump = new THREE.CanvasTexture(wallBumpCanvas);
     petrolWallBump.wrapS = THREE.RepeatWrapping;
     petrolWallBump.wrapT = THREE.RepeatWrapping;
-    petrolWallBump.repeat.set(12, 6);
+    petrolWallBump.repeat.set(16, 6);
 
     const petrolWallMat = new THREE.MeshStandardMaterial({
       map: petrolWallMap,
@@ -152,12 +152,12 @@
     turfMap.colorSpace = THREE.SRGBColorSpace;
     turfMap.wrapS = THREE.RepeatWrapping;
     turfMap.wrapT = THREE.RepeatWrapping;
-    turfMap.repeat.set(48, 44);
+    turfMap.repeat.set(64, 58);
 
     const turfBump = new THREE.CanvasTexture(turfBumpCanvas);
     turfBump.wrapS = THREE.RepeatWrapping;
     turfBump.wrapT = THREE.RepeatWrapping;
-    turfBump.repeat.set(48, 44);
+    turfBump.repeat.set(64, 58);
 
     const thickTurfCarpetMat = new THREE.MeshStandardMaterial({
       map: turfMap,
@@ -168,7 +168,6 @@
       side: THREE.DoubleSide,
     });
 
-    // Camada espessa do carpete/grama artificial (10 cm de espessura visual)
     const floorMesh = new THREE.Mesh(
       new THREE.BoxGeometry(width + 0.2, 0.1, depth + 0.2),
       thickTurfCarpetMat,
@@ -176,7 +175,6 @@
     floorMesh.position.set(centerX, 0.02, centerZ);
     group.add(floorMesh);
 
-    // Anel/soquete escuro sob a escultura para sensação de peso e assentamento
     const seatingRing = new THREE.Mesh(
       new THREE.CylinderGeometry(2.35, 2.55, 0.07, 36),
       new THREE.MeshStandardMaterial({
@@ -190,11 +188,10 @@
     seatingRing.position.set(centerX, 0.045, centerZ);
     group.add(seatingRing);
 
-    // 3. Paredes e portas automáticas das alas (abrem ao aproximar e liberam passagem)
+    // 3. Paredes e aberturas das alas (sem porta extra no Éden)
     const dadoHeight = 2.25;
     const portalWidth = 3.1;
     const portalHeight = 5.15;
-    const wingDoors = [];
 
     const createWallSegment = (segW, xPos, yPos, zPos, rotY, includeDado) => {
       const seg = new THREE.Group();
@@ -308,36 +305,6 @@
       return wallHolder;
     };
 
-    const createWingSlidingDoor = (xPos, zPos, rotY) => {
-      const createSlidingDoor = window.ExpoComponents?.createSlidingDoor;
-      if (createSlidingDoor) {
-        const wingDoor = createSlidingDoor({
-          THREE,
-          width: portalWidth,
-          height: portalHeight,
-          x: xPos,
-          y: 0,
-          z: zPos,
-          rotY,
-          trackExtension: 2.4,
-          glassOpacity: 0.25,
-          initiallyOpen: false,
-          alwaysOpen: false,
-          alwaysGreen: true,
-          proximityOpen: true,
-          openDistance: 4.2,
-          oneWay: false,
-          unlocked: true,
-          showIndicator: true,
-        });
-
-        wingDoors.push(wingDoor);
-        return wingDoor.group;
-      }
-
-      return new THREE.Group();
-    };
-
     const createSideWingWall = (totalSpan, xPos, zPos, rotY) => {
       const wallHolder = new THREE.Group();
       wallHolder.position.set(xPos, 0, zPos);
@@ -378,7 +345,6 @@
       lintelTrim.position.set(0, portalHeight + 0.02, 0);
       wallHolder.add(lintelTrim);
 
-      wallHolder.add(createWingSlidingDoor(0, 0.02, 0));
       return wallHolder;
     };
 
@@ -389,7 +355,7 @@
       createSideWingWall(depth, centerX + width / 2, centerZ, -Math.PI / 2),
     );
 
-    // 4. Dois candelabros/arandelas por parede em ambiente bem escuro
+    // 4. Dois candelabros/arandelas por parede
     const sconceHolderGeo = new THREE.BoxGeometry(0.14, 0.24, 0.14);
     const sconceArmGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.28, 10);
     const sconceCandleGeo = new THREE.CylinderGeometry(0.032, 0.038, 0.18, 12);
@@ -437,23 +403,19 @@
     const westX = centerX - width / 2 + 0.04;
     const eastX = centerX + width / 2 - 0.04;
 
-    // Parede Norte (2 arandelas)
-    addWallSconce(-6.5, sconceY, northZ, 0, true);
-    addWallSconce(6.5, sconceY, northZ, 0, true);
+    addWallSconce(-9.5, sconceY, northZ, 0, true);
+    addWallSconce(9.5, sconceY, northZ, 0, true);
 
-    // Parede Sul (2 arandelas nas laterais do portal)
-    addWallSconce(-6.5, sconceY, southZ, Math.PI, true);
-    addWallSconce(6.5, sconceY, southZ, Math.PI, true);
+    addWallSconce(-9.5, sconceY, southZ, Math.PI, true);
+    addWallSconce(9.5, sconceY, southZ, Math.PI, true);
 
-    // Parede Oeste (2 arandelas afastadas da porta central)
-    addWallSconce(westX, sconceY, centerZ - 6.2, Math.PI / 2, true);
-    addWallSconce(westX, sconceY, centerZ + 6.2, Math.PI / 2, true);
+    addWallSconce(westX, sconceY, centerZ - 9.0, Math.PI / 2, true);
+    addWallSconce(westX, sconceY, centerZ + 9.0, Math.PI / 2, true);
 
-    // Parede Leste (2 arandelas afastadas da porta central)
-    addWallSconce(eastX, sconceY, centerZ - 6.2, -Math.PI / 2, true);
-    addWallSconce(eastX, sconceY, centerZ + 6.2, -Math.PI / 2, true);
+    addWallSconce(eastX, sconceY, centerZ - 9.0, -Math.PI / 2, true);
+    addWallSconce(eastX, sconceY, centerZ + 9.0, -Math.PI / 2, true);
 
-    // 5. Barreiras de exposição (postes com cordão) ao redor da escultura
+    // 5. Barreiras centralizadas em torno da escultura (centerX = 0, centerZ = -16.58)
     const stanchionBaseGeo = new THREE.CylinderGeometry(0.16, 0.18, 0.05, 16);
     const stanchionPostGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.88, 12);
     const stanchionTopGeo = new THREE.SphereGeometry(0.052, 12, 12);
@@ -468,10 +430,10 @@
     const barrierHalfZ = 2.85;
 
     const barrierPts = [
-      new THREE.Vector3(-barrierHalfX, 0.07, centerZ - barrierHalfZ),
-      new THREE.Vector3(barrierHalfX, 0.07, centerZ - barrierHalfZ),
-      new THREE.Vector3(barrierHalfX, 0.07, centerZ + barrierHalfZ),
-      new THREE.Vector3(-barrierHalfX, 0.07, centerZ + barrierHalfZ),
+      new THREE.Vector3(centerX - barrierHalfX, 0.07, centerZ - barrierHalfZ),
+      new THREE.Vector3(centerX + barrierHalfX, 0.07, centerZ - barrierHalfZ),
+      new THREE.Vector3(centerX + barrierHalfX, 0.07, centerZ + barrierHalfZ),
+      new THREE.Vector3(centerX - barrierHalfX, 0.07, centerZ + barrierHalfZ),
     ];
 
     barrierPts.forEach((pt) => {
@@ -511,7 +473,7 @@
       group.add(ropeMesh);
     }
 
-    // 6. Teto bem escuro e iluminação geral quase apagada para o destaque da escultura
+    // 6. Teto bem escuro e iluminação geral quase apagada
     const mainCeiling = new THREE.Mesh(
       new THREE.BoxGeometry(width + 0.2, 0.14, depth + 0.2),
       new THREE.MeshStandardMaterial({
@@ -524,34 +486,16 @@
     mainCeiling.position.set(centerX, height + 0.07, centerZ);
     group.add(mainCeiling);
 
-    const edenMainLight = new THREE.PointLight("#ffd699", 0.15, 20, 2);
+    const edenMainLight = new THREE.PointLight("#ffd699", 0.15, 22, 2);
     edenMainLight.position.set(centerX, height - 0.6, centerZ);
     group.add(edenMainLight);
 
-    const doorWorldPos = new THREE.Vector3();
-
-    const updateWingDoors = (dt, activeCamera) => {
-      const cam = activeCamera || camera || scene?.camera;
-      if (!cam?.position) return;
-
-      wingDoors.forEach((door) => {
-        if (!door) return;
-        if (door.group) {
-          door.group.updateMatrixWorld(true);
-          door.group.getWorldPosition(doorWorldPos);
-          const dist = cam.position.distanceTo(doorWorldPos);
-          if (typeof door.update === "function") {
-            door.update(dt, cam.position);
-          }
-          void dist;
-        } else if (typeof door.update === "function") {
-          door.update(dt, cam.position);
-        }
-      });
+    const noopUpdate = (_dt, activeCamera) => {
+      void (activeCamera || camera || scene?.camera);
     };
 
-    group.userData.update = updateWingDoors;
-    window.ExpoComponents.updateEdenDoors = updateWingDoors;
+    group.userData.update = noopUpdate;
+    window.ExpoComponents.updateEdenDoors = noopUpdate;
 
     scene.add(group);
     return group;

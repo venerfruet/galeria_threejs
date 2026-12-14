@@ -169,6 +169,13 @@
 
   mountComponent("createWings", components.createWings);
 
+  let virgemRoom = null;
+  mountComponent("createVirgem", components.createVirgem, {
+    onResult: (res) => {
+      virgemRoom = res || null;
+    },
+  });
+
   let edenInstallations = null;
   mountComponent(
     "createEdenInstallations",
@@ -205,6 +212,8 @@
     if (state.audioCtx?.state === "suspended") {
       await state.audioCtx.resume();
     }
+    window.ExpoComponents?.unlockEdenAudio?.();
+    window.ExpoComponents?.unlockVirgemAudio?.();
 
     const rootEl = document.documentElement;
     if (!document.fullscreenElement && rootEl.requestFullscreen) {
@@ -240,7 +249,7 @@
       return false;
     }
 
-    const edenCenterZ = -11.08;
+    const edenCenterZ = -16.58;
     const barrierHalfX = 2.85 + margin;
     const barrierHalfZ = 2.85 + margin;
     const insideSculptureBarrier =
@@ -258,30 +267,46 @@
       z <= 18.0 - margin;
 
     const inEdenCube =
-      x >= -12.0 + margin &&
-      x <= 12.0 - margin &&
-      z >= -22.08 + margin &&
+      x >= -18.0 + margin &&
+      x <= 18.0 - margin &&
+      z >= -33.08 + margin &&
       z <= -0.08;
 
     const inEastWing =
-      x >= 12.0 - margin &&
-      x <= 24.05 - margin &&
-      z >= -12.63 + margin &&
-      z <= -9.53 - margin;
+      x >= 18.0 - margin &&
+      x <= 30.05 - margin &&
+      z >= -18.13 + margin &&
+      z <= -15.03 - margin;
 
+    // Vão da porta da Virgem: centrado em z = -16.58, largura 3.1m (-18.13 a -15.03)
+    const portalHalfZ = 1.55;
+    const inVirgemPortalThreshold =
+      x >= -18.45 &&
+      x <= -17.55 &&
+      z >= edenCenterZ - portalHalfZ + 0.25 &&
+      z <= edenCenterZ + portalHalfZ - 0.25;
+
+    // Ala oeste (Virgem): x de -36.16 a -18.16, z de -24.83 a -8.33
     const inWestWing =
-      x >= -24.05 + margin &&
-      x <= -12.0 + margin &&
-      z >= -12.63 + margin &&
-      z <= -9.53 - margin;
+      x >= -36.16 + margin &&
+      x <= -18.16 - 0.05 &&
+      z >= -24.83 + margin &&
+      z <= -8.33 - margin;
 
     const inNorthExit =
       x >= -2.0 + margin &&
       x <= 2.0 - margin &&
-      z >= -28.13 + margin &&
-      z <= -22.08;
+      z >= -39.13 + margin &&
+      z <= -33.08;
 
-    return inCorridor || inEdenCube || inEastWing || inWestWing || inNorthExit;
+    return (
+      inCorridor ||
+      inEdenCube ||
+      inEastWing ||
+      inVirgemPortalThreshold ||
+      inWestWing ||
+      inNorthExit
+    );
   };
 
   const setupControls = () => {
@@ -436,6 +461,11 @@
       typeof window.ExpoComponents?.updateEdenInstallations === "function"
     ) {
       window.ExpoComponents.updateEdenInstallations(delta, camera);
+    }
+    if (typeof virgemRoom?.update === "function") {
+      virgemRoom.update(delta, camera);
+    } else if (typeof window.ExpoComponents?.updateVirgem === "function") {
+      window.ExpoComponents.updateVirgem(delta, camera);
     }
 
     renderer.render(scene, camera);

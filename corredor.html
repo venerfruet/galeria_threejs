@@ -356,7 +356,6 @@
       const glassDoorWidth = 3.1;
       const glassDoorHeight = 5.15;
 
-      // Acabamento proporcional sem emendas em ambos os lados do corredor
       buildPortalSurround(
         backWallZ,
         glassDoorWidth,
@@ -440,7 +439,6 @@
         group.add(renegadasPlaque.group);
       }
 
-      // Dois spots direcionados para destacar a placa acima do perfilado
       const spotOffsetsZ = [-0.82, 0.82];
       spotOffsetsZ.forEach((zOffset) => {
         const spotTarget = new THREE.Object3D();
@@ -881,7 +879,7 @@
       group.add(carpetObjectGroup);
 
       const githubCarpetUrl =
-        "https://raw.githubusercontent.com/venerfruet/images/refs/heads/main/carpete001.jpg";
+        "https://raw.githubusercontent.com/venerfruet/galeria_threejs/refs/heads/main/images/carpete001.jpg";
       const textureLoader = new THREE.TextureLoader();
       textureLoader.setCrossOrigin("anonymous");
 

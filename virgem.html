@@ -1,0 +1,1338 @@
+<script type="module">
+  window.ExpoComponents = window.ExpoComponents || {};
+
+  window.ExpoComponents.createVirgem = ({
+    THREE,
+    scene,
+    virgemGroup,
+    camera,
+  }) => {
+    const parent = virgemGroup || scene;
+    const wingGroup = new THREE.Group();
+    wingGroup.name = "VirgemWing";
+
+    const wingWidth = 18;
+    const wingHeight = 5.6;
+    const wingDepth = 16.5;
+
+    const wallThickness = 0.16;
+    const eastWallX = -18.16;
+    const westWallX = eastWallX - wingWidth; // -36.16
+    const centerX = eastWallX - wingWidth / 2; // -27.16
+    const centerZ = -16.58;
+    const northWallZ = centerZ - wingDepth / 2; // -24.83
+    const southWallZ = centerZ + wingDepth / 2; // -8.33
+    const floorTopY = 0.06;
+    const frameCenterY = 2.72;
+
+    const lineNearArtworkX = westWallX + wingWidth / 3; // -30.16
+    const lineNearDoorX = westWallX + (wingWidth * 2) / 3; // -24.16
+    void lineNearDoorX;
+
+    const portalWidth = 3.1;
+    const portalHeight = Math.min(5.15, wingHeight - 0.45);
+
+    const artworkUrl =
+      "https://raw.githubusercontent.com/venerfruet/galeria_threejs/refs/heads/main/images/sweet_surreal_virgin.jpg";
+
+    const createPinkShagCarpetTextures = () => {
+      const size = 512;
+
+      const colorCanvas = document.createElement("canvas");
+      colorCanvas.width = size;
+      colorCanvas.height = size;
+      const cCtx = colorCanvas.getContext("2d");
+
+      const bumpCanvas = document.createElement("canvas");
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext("2d");
+
+      cCtx.fillStyle = "#e85d9e";
+      cCtx.fillRect(0, 0, size, size);
+
+      bCtx.fillStyle = "#707070";
+      bCtx.fillRect(0, 0, size, size);
+
+      const tuftCount = 9500;
+      for (let i = 0; i < tuftCount; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+
+        const angle = (Math.random() - 0.5) * 1.35 - Math.PI / 2;
+        const len = 5 + Math.random() * 11;
+        const dx = Math.cos(angle) * len;
+        const dy = Math.sin(angle) * len;
+
+        const tonePick = Math.random();
+        let strokeColor;
+        if (tonePick < 0.25) {
+          strokeColor = "rgba(176, 36, 98, 0.52)";
+        } else if (tonePick < 0.72) {
+          strokeColor = "rgba(247, 102, 168, 0.62)";
+        } else {
+          strokeColor = "rgba(255, 194, 224, 0.58)";
+        }
+
+        cCtx.strokeStyle = strokeColor;
+        cCtx.lineWidth = 1.2 + Math.random() * 1.8;
+        cCtx.lineCap = "round";
+
+        cCtx.beginPath();
+        cCtx.moveTo(x, y);
+        cCtx.quadraticCurveTo(
+          x + dx * 0.5 + (Math.random() - 0.5) * 3,
+          y + dy * 0.5 + (Math.random() - 0.5) * 3,
+          x + dx,
+          y + dy,
+        );
+        cCtx.stroke();
+
+        const bumpVal = Math.floor(110 + Math.random() * 140);
+        bCtx.strokeStyle = `rgba(${bumpVal}, ${bumpVal}, ${bumpVal}, 0.65)`;
+        bCtx.lineWidth = 1.1 + Math.random() * 1.5;
+        bCtx.lineCap = "round";
+
+        bCtx.beginPath();
+        bCtx.moveTo(x, y);
+        bCtx.lineTo(x + dx * 0.85, y + dy * 0.85);
+        bCtx.stroke();
+      }
+
+      const map = new THREE.CanvasTexture(colorCanvas);
+      map.wrapS = THREE.RepeatWrapping;
+      map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(14, 14);
+      map.anisotropy = 4;
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.needsUpdate = true;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = THREE.RepeatWrapping;
+      bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(14, 14);
+      bumpMap.anisotropy = 4;
+      bumpMap.needsUpdate = true;
+
+      return { map, bumpMap };
+    };
+
+    const createSoftPinkWallpaperTexture = () => {
+      const size = 256;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#f4dfe6";
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.strokeStyle = "rgba(214, 152, 174, 0.36)";
+      ctx.fillStyle = "rgba(232, 186, 202, 0.35)";
+      ctx.lineWidth = 1.5;
+
+      for (let y = 32; y < size; y += 64) {
+        for (let x = 32; x < size; x += 64) {
+          ctx.beginPath();
+          ctx.moveTo(x, y - 14);
+          ctx.quadraticCurveTo(x + 12, y - 3, x, y + 14);
+          ctx.quadraticCurveTo(x - 12, y - 3, x, y - 14);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(x, y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(12, 5);
+      tex.anisotropy = 4;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const createFloralRosesWallpaperTexture = () => {
+      const size = 512;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#efe3dc";
+      ctx.fillRect(0, 0, size, size);
+
+      const drawRose = (cx, cy, r, petalMain, petalShade) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        ctx.fillStyle = "#6c8773";
+        [-0.7, 0.7, 2.3, -2.3].forEach((ang) => {
+          ctx.save();
+          ctx.rotate(ang);
+          ctx.beginPath();
+          ctx.ellipse(0, r * 0.92, r * 0.26, r * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        for (let ring = 2; ring >= 0; ring--) {
+          const petals = 6 - ring;
+          const rad = r * (0.95 - ring * 0.24);
+          for (let i = 0; i < petals; i++) {
+            const a = (i / petals) * Math.PI * 2 + ring * 0.5;
+            ctx.save();
+            ctx.rotate(a);
+            ctx.fillStyle = ring % 2 === 0 ? petalMain : petalShade;
+            ctx.beginPath();
+            ctx.ellipse(
+              rad * 0.35,
+              0,
+              rad * 0.55,
+              rad * 0.38,
+              0,
+              0,
+              Math.PI * 2,
+            );
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        ctx.restore();
+      };
+
+      const step = 128;
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 4; col++) {
+          const offsetX = row % 2 === 1 ? step * 0.5 : 0;
+          const rx = (col * step + step * 0.5 + offsetX) % size;
+          const ry = row * step + step * 0.5;
+          const isAlt = (row + col) % 2 === 0;
+          drawRose(
+            rx,
+            ry,
+            isAlt ? 26 : 20,
+            isAlt ? "#d97b93" : "#e39ab0",
+            isAlt ? "#b3546e" : "#c4748c",
+          );
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 3);
+      tex.anisotropy = 4;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const createHeroRugTextures = () => {
+      const size = 512;
+      const colorCanvas = document.createElement("canvas");
+      colorCanvas.width = size;
+      colorCanvas.height = size;
+      const cCtx = colorCanvas.getContext("2d");
+
+      const bumpCanvas = document.createElement("canvas");
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext("2d");
+
+      const cx = size / 2;
+      const cy = size / 2;
+
+      cCtx.fillStyle = "#f7efe6";
+      cCtx.fillRect(0, 0, size, size);
+
+      bCtx.fillStyle = "#787878";
+      bCtx.fillRect(0, 0, size, size);
+
+      cCtx.strokeStyle = "#d486a8";
+      cCtx.lineWidth = 16;
+      cCtx.beginPath();
+      cCtx.arc(cx, cy, 232, 0, Math.PI * 2);
+      cCtx.stroke();
+
+      cCtx.strokeStyle = "#e5be58";
+      cCtx.lineWidth = 6;
+      cCtx.beginPath();
+      cCtx.arc(cx, cy, 208, 0, Math.PI * 2);
+      cCtx.stroke();
+
+      cCtx.strokeStyle = "#c7789b";
+      cCtx.lineWidth = 5;
+      cCtx.beginPath();
+      cCtx.arc(cx, cy, 130, 0, Math.PI * 2);
+      cCtx.stroke();
+
+      for (let i = 0; i < 7500; i++) {
+        const px = Math.random() * size;
+        const py = Math.random() * size;
+        const ang = Math.random() * Math.PI * 2;
+        const len = 3 + Math.random() * 7;
+
+        cCtx.strokeStyle =
+          i % 3 === 0
+            ? "rgba(255, 255, 255, 0.38)"
+            : "rgba(170, 126, 145, 0.24)";
+        cCtx.lineWidth = 1.25;
+        cCtx.beginPath();
+        cCtx.moveTo(px, py);
+        cCtx.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len);
+        cCtx.stroke();
+
+        const bVal = 90 + Math.floor(Math.random() * 120);
+        bCtx.strokeStyle = `rgba(${bVal}, ${bVal}, ${bVal}, 0.6)`;
+        bCtx.lineWidth = 1.1;
+        bCtx.beginPath();
+        bCtx.moveTo(px, py);
+        bCtx.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len);
+        bCtx.stroke();
+      }
+
+      const map = new THREE.CanvasTexture(colorCanvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 4;
+      map.needsUpdate = true;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.anisotropy = 4;
+      bumpMap.needsUpdate = true;
+
+      return { map, bumpMap };
+    };
+
+    const createArtworkLabelTexture = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#181512";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "#dfb446";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+
+      ctx.fillStyle = "#f7f1e3";
+      ctx.font = "700 32px Georgia, serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText("SWEET SURREAL VIRGIN", 28, 48);
+
+      ctx.fillStyle = "#d4af5a";
+      ctx.font = "400 20px sans-serif";
+      ctx.fillText("LIKE A VIRGIN • ALA VIRGEM", 28, 88);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const { map: carpetTex, bumpMap: carpetBumpTex } =
+      createPinkShagCarpetTextures();
+    const softPinkWallTex = createSoftPinkWallpaperTexture();
+    const floralRosesTex = createFloralRosesWallpaperTexture();
+    const { map: heroRugMap, bumpMap: heroRugBump } = createHeroRugTextures();
+    const labelTex = createArtworkLabelTexture();
+
+    const carpetMat = new THREE.MeshStandardMaterial({
+      map: carpetTex,
+      bumpMap: carpetBumpTex,
+      bumpScale: 0.04,
+      roughness: 0.96,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+
+    const otherWallsMat = new THREE.MeshStandardMaterial({
+      map: softPinkWallTex,
+      roughness: 0.88,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+
+    const floralWestWallMat = new THREE.MeshStandardMaterial({
+      map: floralRosesTex,
+      roughness: 0.86,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+
+    const brassTrimMat = new THREE.MeshStandardMaterial({
+      color: "#dfb446",
+      roughness: 0.22,
+      metalness: 0.88,
+    });
+
+    const pinkBraidMat = new THREE.MeshStandardMaterial({
+      color: "#e988b4",
+      roughness: 0.78,
+      metalness: 0.05,
+    });
+
+    const pinkBraidShadeMat = new THREE.MeshStandardMaterial({
+      color: "#cf6897",
+      roughness: 0.8,
+      metalness: 0.05,
+    });
+
+    const ceilingMat = new THREE.MeshStandardMaterial({
+      color: "#f7e9ee",
+      roughness: 0.86,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+
+    const floorMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(wingWidth + 0.1, 0.08, wingDepth + 0.1),
+      carpetMat,
+    );
+    floorMesh.position.set(centerX, 0.02, centerZ);
+    wingGroup.add(floorMesh);
+
+    const ceilingMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(wingWidth + 0.1, 0.12, wingDepth + 0.1),
+      ceilingMat,
+    );
+    ceilingMesh.position.set(centerX, wingHeight + 0.06, centerZ);
+    wingGroup.add(ceilingMesh);
+
+    // Sanca / detalhe em gesso ao redor do teto com fresta iluminada junto às paredes
+    const buildGypsumCoveLighting = () => {
+      const coveGroup = new THREE.Group();
+      coveGroup.name = "VirgemGypsumCoveLighting";
+
+      const plasterMat = new THREE.MeshStandardMaterial({
+        color: "#f8eff3",
+        roughness: 0.9,
+        metalness: 0.01,
+        side: THREE.DoubleSide,
+      });
+
+      const coveGlowMat = new THREE.MeshStandardMaterial({
+        color: "#fff5e0",
+        emissive: "#ffe4b5",
+        emissiveIntensity: 1.95,
+        roughness: 0.25,
+        metalness: 0.0,
+        side: THREE.DoubleSide,
+      });
+
+      const innerWestX = westWallX + wallThickness / 2;
+      const innerEastX = eastWallX - wallThickness / 2;
+      const innerNorthZ = northWallZ + wallThickness / 2;
+      const innerSouthZ = southWallZ - wallThickness / 2;
+
+      const innerW = innerEastX - innerWestX;
+      const innerD = innerSouthZ - innerNorthZ;
+
+      const gapFromWall = 0.26;
+      const lipWidth = 0.34;
+      const lipHeight = 0.14;
+      const coveY = wingHeight - lipHeight / 2 - 0.01;
+      const glowY = wingHeight - 0.035;
+
+      // Faixas de gesso rebaixado (deixando vão de luz junto às paredes)
+      const northLip = new THREE.Mesh(
+        new THREE.BoxGeometry(innerW - gapFromWall * 2, lipHeight, lipWidth),
+        plasterMat,
+      );
+      northLip.position.set(
+        centerX,
+        coveY,
+        innerNorthZ + gapFromWall + lipWidth / 2,
+      );
+
+      const southLip = new THREE.Mesh(
+        new THREE.BoxGeometry(innerW - gapFromWall * 2, lipHeight, lipWidth),
+        plasterMat,
+      );
+      southLip.position.set(
+        centerX,
+        coveY,
+        innerSouthZ - gapFromWall - lipWidth / 2,
+      );
+
+      const sideLipLen = innerD - (gapFromWall + lipWidth) * 2;
+      const westLip = new THREE.Mesh(
+        new THREE.BoxGeometry(lipWidth, lipHeight, sideLipLen),
+        plasterMat,
+      );
+      westLip.position.set(
+        innerWestX + gapFromWall + lipWidth / 2,
+        coveY,
+        centerZ,
+      );
+
+      const eastLip = new THREE.Mesh(
+        new THREE.BoxGeometry(lipWidth, lipHeight, sideLipLen),
+        plasterMat,
+      );
+      eastLip.position.set(
+        innerEastX - gapFromWall - lipWidth / 2,
+        coveY,
+        centerZ,
+      );
+
+      // Faixas luminosas embutidas no vão junto às paredes (sem luzes extras de cena)
+      const glowBandThick = 0.12;
+      const northGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(innerW - 0.24, 0.025, glowBandThick),
+        coveGlowMat,
+      );
+      northGlow.position.set(centerX, glowY, innerNorthZ + gapFromWall * 0.55);
+
+      const southGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(innerW - 0.24, 0.025, glowBandThick),
+        coveGlowMat,
+      );
+      southGlow.position.set(centerX, glowY, innerSouthZ - gapFromWall * 0.55);
+
+      const westGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(glowBandThick, 0.025, innerD - 0.24),
+        coveGlowMat,
+      );
+      westGlow.position.set(innerWestX + gapFromWall * 0.55, glowY, centerZ);
+
+      const eastGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(glowBandThick, 0.025, innerD - 0.24),
+        coveGlowMat,
+      );
+      eastGlow.position.set(innerEastX - gapFromWall * 0.55, glowY, centerZ);
+
+      coveGroup.add(
+        northLip,
+        southLip,
+        westLip,
+        eastLip,
+        northGlow,
+        southGlow,
+        westGlow,
+        eastGlow,
+      );
+      wingGroup.add(coveGroup);
+    };
+
+    buildGypsumCoveLighting();
+
+    const westFeatureWall = new THREE.Mesh(
+      new THREE.BoxGeometry(wallThickness, wingHeight, wingDepth),
+      floralWestWallMat,
+    );
+    westFeatureWall.position.set(westWallX, wingHeight / 2, centerZ);
+    wingGroup.add(westFeatureWall);
+
+    const buildHeroArtwork = () => {
+      const heroGroup = new THREE.Group();
+      heroGroup.name = "SweetSurrealVirginHeroFrame";
+
+      let canvasHeight = 3.2;
+      let canvasWidth = 2.65;
+
+      const frameBorder = 0.28;
+      const frameDepth = 0.16;
+
+      const outerFrameMat = new THREE.MeshStandardMaterial({
+        color: "#4a235a",
+        roughness: 0.34,
+        metalness: 0.55,
+      });
+
+      const innerGoldMat = new THREE.MeshStandardMaterial({
+        color: "#e5be58",
+        roughness: 0.22,
+        metalness: 0.88,
+      });
+
+      const artworkMat = new THREE.MeshStandardMaterial({
+        color: "#ffffff",
+        roughness: 0.45,
+        metalness: 0.02,
+      });
+
+      const backingMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, canvasHeight, canvasWidth),
+        new THREE.MeshStandardMaterial({ color: "#1a1412", roughness: 0.9 }),
+      );
+      backingMesh.position.set(0.02, 0, 0);
+
+      const canvasMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(canvasWidth, canvasHeight),
+        artworkMat,
+      );
+      canvasMesh.name = "SweetSurrealVirginCanvas";
+      canvasMesh.rotation.y = Math.PI / 2;
+      canvasMesh.position.set(0.045, 0, 0);
+
+      const frameProfileGroup = new THREE.Group();
+      frameProfileGroup.rotation.y = Math.PI / 2;
+
+      const makeMolduraMesh = (outerW, outerH, holeW, holeH, depth, mat) => {
+        const hw = outerW / 2;
+        const hh = outerH / 2;
+        const ihw = holeW / 2;
+        const ihh = holeH / 2;
+
+        const shape = new THREE.Shape();
+        shape.moveTo(-hw, -hh);
+        shape.lineTo(hw, -hh);
+        shape.lineTo(hw, hh);
+        shape.lineTo(-hw, hh);
+        shape.closePath();
+
+        const hole = new THREE.Path();
+        hole.moveTo(-ihw, -ihh);
+        hole.lineTo(-ihw, ihh);
+        hole.lineTo(ihw, ihh);
+        hole.lineTo(ihw, -ihh);
+        hole.closePath();
+        shape.holes.push(hole);
+
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth,
+          bevelEnabled: true,
+          bevelThickness: 0.035,
+          bevelSize: 0.03,
+          bevelSegments: 3,
+        });
+        return new THREE.Mesh(geo, mat);
+      };
+
+      const outerMoldura = makeMolduraMesh(
+        canvasWidth + frameBorder * 2,
+        canvasHeight + frameBorder * 2,
+        canvasWidth,
+        canvasHeight,
+        frameDepth,
+        outerFrameMat,
+      );
+      outerMoldura.position.set(0, 0, 0.01);
+
+      const innerMoldura = makeMolduraMesh(
+        canvasWidth + 0.14,
+        canvasHeight + 0.14,
+        canvasWidth - 0.02,
+        canvasHeight - 0.02,
+        frameDepth + 0.045,
+        innerGoldMat,
+      );
+      innerMoldura.position.set(0, 0, 0.015);
+
+      frameProfileGroup.add(outerMoldura, innerMoldura);
+
+      const labelMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.035, 0.28, 1.15),
+        new THREE.MeshStandardMaterial({
+          map: labelTex,
+          roughness: 0.45,
+          metalness: 0.12,
+        }),
+      );
+      labelMesh.name = "SweetSurrealVirginLabel";
+      labelMesh.position.set(0.04, -(canvasHeight / 2 + frameBorder + 0.26), 0);
+
+      heroGroup.add(backingMesh, canvasMesh, frameProfileGroup, labelMesh);
+      heroGroup.position.set(
+        westWallX + wallThickness / 2,
+        frameCenterY,
+        centerZ,
+      );
+      wingGroup.add(heroGroup);
+
+      const heroSpotTarget = new THREE.Object3D();
+      heroSpotTarget.position.set(
+        westWallX + wallThickness / 2,
+        frameCenterY,
+        centerZ,
+      );
+      wingGroup.add(heroSpotTarget);
+
+      const heroSpotLight = new THREE.SpotLight(
+        "#fff2dc",
+        30.0,
+        16.0,
+        Math.PI / 4.4,
+        0.42,
+        1.1,
+      );
+      heroSpotLight.position.set(westWallX + 3.4, wingHeight - 0.55, centerZ);
+      heroSpotLight.target = heroSpotTarget;
+      wingGroup.add(heroSpotLight);
+
+      const textureLoader = new THREE.TextureLoader();
+      textureLoader.setCrossOrigin("anonymous");
+      textureLoader.load(
+        artworkUrl,
+        (loadedTex) => {
+          loadedTex.colorSpace = THREE.SRGBColorSpace;
+          loadedTex.anisotropy = 4;
+          loadedTex.needsUpdate = true;
+
+          const img = loadedTex.image;
+          if (img?.naturalWidth && img?.naturalHeight) {
+            const aspect = img.naturalWidth / img.naturalHeight;
+            canvasHeight = 3.25;
+            canvasWidth = canvasHeight * aspect;
+
+            canvasMesh.geometry.dispose();
+            canvasMesh.geometry = new THREE.PlaneGeometry(
+              canvasWidth,
+              canvasHeight,
+            );
+
+            backingMesh.geometry.dispose();
+            backingMesh.geometry = new THREE.BoxGeometry(
+              0.04,
+              canvasHeight,
+              canvasWidth,
+            );
+
+            frameProfileGroup.remove(outerMoldura, innerMoldura);
+            outerMoldura.geometry.dispose();
+            innerMoldura.geometry.dispose();
+
+            const nextOuter = makeMolduraMesh(
+              canvasWidth + frameBorder * 2,
+              canvasHeight + frameBorder * 2,
+              canvasWidth,
+              canvasHeight,
+              frameDepth,
+              outerFrameMat,
+            );
+            nextOuter.position.set(0, 0, 0.01);
+
+            const nextInner = makeMolduraMesh(
+              canvasWidth + 0.14,
+              canvasHeight + 0.14,
+              canvasWidth - 0.02,
+              canvasHeight - 0.02,
+              frameDepth + 0.045,
+              innerGoldMat,
+            );
+            nextInner.position.set(0, 0, 0.015);
+
+            frameProfileGroup.add(nextOuter, nextInner);
+            labelMesh.position.y = -(canvasHeight / 2 + frameBorder + 0.26);
+          }
+
+          artworkMat.map = loadedTex;
+          artworkMat.needsUpdate = true;
+        },
+        undefined,
+        (err) => {
+          console.warn(
+            "[VirgemWing] Falha ao carregar sweet_surreal_virgin.jpg:",
+            err,
+          );
+        },
+      );
+    };
+
+    buildHeroArtwork();
+
+    const northWall = new THREE.Mesh(
+      new THREE.BoxGeometry(wingWidth, wingHeight, wallThickness),
+      otherWallsMat,
+    );
+    northWall.position.set(centerX, wingHeight / 2, northWallZ);
+
+    const southWall = new THREE.Mesh(
+      new THREE.BoxGeometry(wingWidth, wingHeight, wallThickness),
+      otherWallsMat,
+    );
+    southWall.position.set(centerX, wingHeight / 2, southWallZ);
+
+    wingGroup.add(northWall, southWall);
+
+    const sideSpanDepth = (wingDepth - portalWidth) / 2;
+    const northEdgeZ = centerZ - portalWidth / 2;
+    const southEdgeZ = centerZ + portalWidth / 2;
+
+    const northEastWall = new THREE.Mesh(
+      new THREE.BoxGeometry(wallThickness, wingHeight, sideSpanDepth),
+      otherWallsMat,
+    );
+    northEastWall.position.set(
+      eastWallX,
+      wingHeight / 2,
+      northEdgeZ - sideSpanDepth / 2,
+    );
+
+    const southEastWall = new THREE.Mesh(
+      new THREE.BoxGeometry(wallThickness, wingHeight, sideSpanDepth),
+      otherWallsMat,
+    );
+    southEastWall.position.set(
+      eastWallX,
+      wingHeight / 2,
+      southEdgeZ + sideSpanDepth / 2,
+    );
+
+    const headerHeight = Math.max(0.05, wingHeight - portalHeight);
+    const headerEastWall = new THREE.Mesh(
+      new THREE.BoxGeometry(wallThickness, headerHeight, portalWidth),
+      otherWallsMat,
+    );
+    headerEastWall.position.set(
+      eastWallX,
+      portalHeight + headerHeight / 2,
+      centerZ,
+    );
+
+    wingGroup.add(northEastWall, southEastWall, headerEastWall);
+
+    const buildBraidedPinkBaseboards = () => {
+      const braidGroup = new THREE.Group();
+      braidGroup.name = "VirgemBraidedPinkBaseboards";
+
+      const stepSize = 0.14;
+      const braidHeight = 0.085;
+      const braidDepth = 0.055;
+      const yBase = floorTopY + braidHeight / 2;
+
+      const strandGeo = new THREE.CapsuleGeometry(0.022, 0.065, 6, 10);
+      strandGeo.rotateZ(Math.PI / 2);
+
+      const addBraidRun = (length, x, z, rotY) => {
+        const run = new THREE.Group();
+        run.position.set(x, yBase, z);
+        run.rotation.y = rotY;
+
+        const count = Math.max(2, Math.floor(length / stepSize));
+        const actualStep = length / count;
+
+        for (let i = 0; i < count; i++) {
+          const lx = -length / 2 + (i + 0.5) * actualStep;
+          const phase = i * 0.85;
+
+          const strandA = new THREE.Mesh(
+            strandGeo,
+            i % 2 === 0 ? pinkBraidMat : pinkBraidShadeMat,
+          );
+          strandA.position.set(
+            lx,
+            Math.sin(phase) * 0.018,
+            braidDepth * 0.35 + Math.cos(phase) * 0.012,
+          );
+          strandA.rotation.x = Math.cos(phase) * 0.45;
+
+          const strandB = new THREE.Mesh(
+            strandGeo,
+            i % 2 === 0 ? pinkBraidShadeMat : pinkBraidMat,
+          );
+          strandB.position.set(
+            lx,
+            -Math.sin(phase) * 0.018,
+            braidDepth * 0.35 - Math.cos(phase) * 0.012,
+          );
+          strandB.rotation.x = -Math.cos(phase) * 0.45;
+
+          run.add(strandA, strandB);
+        }
+
+        return run;
+      };
+
+      const innerWestX = westWallX + wallThickness / 2;
+      const innerEastX = eastWallX - wallThickness / 2;
+      const innerNorthZ = northWallZ + wallThickness / 2;
+      const innerSouthZ = southWallZ - wallThickness / 2;
+
+      braidGroup.add(
+        addBraidRun(wingWidth, centerX, innerNorthZ, 0),
+        addBraidRun(wingWidth, centerX, innerSouthZ, Math.PI),
+        addBraidRun(wingDepth, innerWestX, centerZ, Math.PI / 2),
+        addBraidRun(
+          sideSpanDepth,
+          innerEastX,
+          northEdgeZ - sideSpanDepth / 2,
+          -Math.PI / 2,
+        ),
+        addBraidRun(
+          sideSpanDepth,
+          innerEastX,
+          southEdgeZ + sideSpanDepth / 2,
+          -Math.PI / 2,
+        ),
+      );
+
+      wingGroup.add(braidGroup);
+    };
+
+    buildBraidedPinkBaseboards();
+
+    let discoBallPivot = null;
+    const discoFacetEntries = [];
+
+    const buildSpotlightsAndTwinklingDiscoBall = () => {
+      const ceilingDecorGroup = new THREE.Group();
+      ceilingDecorGroup.name = "VirgemSpotlightsAndTwinklingDiscoBall";
+
+      const mountMat = new THREE.MeshStandardMaterial({
+        color: "#1f2428",
+        roughness: 0.35,
+        metalness: 0.82,
+      });
+
+      const spotBodyMat = new THREE.MeshStandardMaterial({
+        color: "#24292e",
+        roughness: 0.3,
+        metalness: 0.85,
+      });
+
+      const holofoteGlowMat = new THREE.MeshStandardMaterial({
+        color: "#fff8e8",
+        emissive: "#ffe0a3",
+        emissiveIntensity: 2.8,
+        roughness: 0.12,
+        metalness: 0.0,
+      });
+
+      const artworkTargetPos = new THREE.Vector3(
+        westWallX + wallThickness / 2 + 0.045,
+        frameCenterY,
+        centerZ,
+      );
+
+      const createCeilingArtworkHolofote = (hx, hz) => {
+        const hy = wingHeight - 0.52;
+        const holoGroup = new THREE.Group();
+        holoGroup.position.set(hx, hy, hz);
+
+        const ceilingPlate = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.06, 0.025, 16),
+          mountMat,
+        );
+        ceilingPlate.position.y = wingHeight - hy - 0.012;
+        holoGroup.add(ceilingPlate);
+
+        const stem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.018, 0.018, wingHeight - hy, 10),
+          mountMat,
+        );
+        stem.position.y = (wingHeight - hy) / 2;
+        holoGroup.add(stem);
+
+        const head = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.16, 0.32, 20),
+          spotBodyMat,
+        );
+        body.rotation.x = Math.PI / 2;
+
+        const collar = new THREE.Mesh(
+          new THREE.TorusGeometry(0.16, 0.016, 10, 24),
+          brassTrimMat,
+        );
+        collar.position.z = 0.16;
+
+        const lens = new THREE.Mesh(
+          new THREE.CircleGeometry(0.15, 20),
+          holofoteGlowMat,
+        );
+        lens.position.z = 0.162;
+
+        head.add(body, collar, lens);
+        head.lookAt(artworkTargetPos);
+        holoGroup.add(head);
+
+        return holoGroup;
+      };
+
+      const ceilingSpotX = westWallX + 3.4;
+      ceilingDecorGroup.add(
+        createCeilingArtworkHolofote(ceilingSpotX, centerZ - 1.35),
+        createCeilingArtworkHolofote(ceilingSpotX, centerZ + 1.35),
+      );
+
+      const discoBallX = centerX + 1.2;
+      const discoBallY = wingHeight - 1.35;
+      const chainLen = wingHeight - discoBallY;
+
+      const chainMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, chainLen, 8),
+        brassTrimMat,
+      );
+      chainMesh.position.set(discoBallX, discoBallY + chainLen / 2, centerZ);
+
+      const ceilingMount = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 0.03, 16),
+        mountMat,
+      );
+      ceilingMount.position.set(discoBallX, wingHeight - 0.015, centerZ);
+
+      discoBallPivot = new THREE.Group();
+      discoBallPivot.name = "VirgemDiscoBall";
+      discoBallPivot.position.set(discoBallX, discoBallY, centerZ);
+
+      const coreSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 20, 16),
+        new THREE.MeshStandardMaterial({
+          color: "#2b2030",
+          roughness: 0.4,
+          metalness: 0.6,
+        }),
+      );
+      discoBallPivot.add(coreSphere);
+
+      const facetColors = [
+        "#ff77b7",
+        "#7be0ff",
+        "#ffd369",
+        "#c88cff",
+        "#7cffc4",
+        "#ff9f80",
+      ];
+      const facetGeo = new THREE.BoxGeometry(0.075, 0.075, 0.022);
+      const latBands = 7;
+      const lonCount = 14;
+      const ballRadius = 0.375;
+      const dummyDir = new THREE.Vector3();
+
+      for (let b = 1; b < latBands; b++) {
+        const phi = (b / latBands) * Math.PI;
+        for (let l = 0; l < lonCount; l++) {
+          const theta = (l / lonCount) * Math.PI * 2;
+          const colorHex = facetColors[(b + l) % facetColors.length];
+
+          const facetMat = new THREE.MeshStandardMaterial({
+            color: colorHex,
+            emissive: colorHex,
+            emissiveIntensity: 0.7,
+            roughness: 0.12,
+            metalness: 0.92,
+          });
+
+          const facet = new THREE.Mesh(facetGeo, facetMat);
+          dummyDir.set(
+            Math.sin(phi) * Math.cos(theta),
+            Math.cos(phi),
+            Math.sin(phi) * Math.sin(theta),
+          );
+          facet.position.copy(dummyDir).multiplyScalar(ballRadius);
+          facet.lookAt(dummyDir.clone().multiplyScalar(ballRadius + 1));
+          discoBallPivot.add(facet);
+
+          const idx = b * lonCount + l;
+          discoFacetEntries.push({
+            mat: facetMat,
+            freq: 2.2 + ((idx * 37) % 19) * 0.25,
+            phase: ((idx * 73) % 360) * (Math.PI / 180),
+            burstFreq: 0.7 + ((idx * 53) % 13) * 0.12,
+          });
+        }
+      }
+
+      const ringRadius = 0.92;
+      const ringY = discoBallY;
+
+      const trackRingGroup = new THREE.Group();
+      trackRingGroup.name = "DiscoTrackRingAndMiniSpots";
+      trackRingGroup.position.set(discoBallX, ringY, centerZ);
+
+      const trackRingMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(ringRadius, 0.022, 12, 48),
+        mountMat,
+      );
+      trackRingMesh.rotation.x = Math.PI / 2;
+      trackRingGroup.add(trackRingMesh);
+
+      const brassAccentRing = new THREE.Mesh(
+        new THREE.TorusGeometry(ringRadius, 0.008, 8, 48),
+        brassTrimMat,
+      );
+      brassAccentRing.rotation.x = Math.PI / 2;
+      brassAccentRing.position.y = -0.022;
+      trackRingGroup.add(brassAccentRing);
+
+      const strutAngles = [
+        Math.PI / 4,
+        (3 * Math.PI) / 4,
+        (5 * Math.PI) / 4,
+        (7 * Math.PI) / 4,
+      ];
+      const strutHeight = wingHeight - ringY;
+      strutAngles.forEach((ang) => {
+        const sx = Math.cos(ang) * ringRadius;
+        const sz = Math.sin(ang) * ringRadius;
+        const strut = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.009, 0.009, strutHeight, 8),
+          mountMat,
+        );
+        strut.position.set(sx, strutHeight / 2, sz);
+        trackRingGroup.add(strut);
+      });
+
+      const miniSpotColors = ["#ff9ec8", "#9be8ff", "#ffe184", "#d5a8ff"];
+      const miniAngles = [
+        Math.PI * 0.2,
+        Math.PI * 0.7,
+        Math.PI * 1.2,
+        Math.PI * 1.7,
+      ];
+
+      miniAngles.forEach((ang, i) => {
+        const mx = Math.cos(ang) * ringRadius;
+        const mz = Math.sin(ang) * ringRadius;
+
+        const clampMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 0.06, 0.08),
+          mountMat,
+        );
+        clampMesh.position.set(mx, 0, mz);
+        trackRingGroup.add(clampMesh);
+
+        const miniGroup = new THREE.Group();
+        miniGroup.name = `DiscoMiniSpot_${i + 1}`;
+        miniGroup.position.set(mx, -0.045, mz);
+
+        const miniHousing = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.032, 0.045, 0.09, 12),
+          spotBodyMat,
+        );
+        miniHousing.rotation.x = Math.PI / 2;
+
+        const miniDotMat = new THREE.MeshStandardMaterial({
+          color: miniSpotColors[i % miniSpotColors.length],
+          emissive: miniSpotColors[i % miniSpotColors.length],
+          emissiveIntensity: 3.2,
+          roughness: 0.1,
+        });
+
+        const miniDot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.036, 12, 10),
+          miniDotMat,
+        );
+        miniDot.position.z = 0.05;
+
+        miniGroup.add(miniHousing, miniDot);
+        miniGroup.lookAt(new THREE.Vector3(0, 0, 0));
+        trackRingGroup.add(miniGroup);
+      });
+
+      ceilingDecorGroup.add(
+        chainMesh,
+        ceilingMount,
+        discoBallPivot,
+        trackRingGroup,
+      );
+      wingGroup.add(ceilingDecorGroup);
+    };
+
+    buildSpotlightsAndTwinklingDiscoBall();
+
+    const buildCentralRugAndBeanBag = () => {
+      const loungeGroup = new THREE.Group();
+      loungeGroup.name = "VirgemCentralRugAndBeanBag";
+
+      const rugX = lineNearArtworkX;
+      const rugZ = centerZ;
+      const rugRadius = 2.45;
+      const rugThickness = 0.032;
+
+      const rugMat = new THREE.MeshStandardMaterial({
+        map: heroRugMap,
+        bumpMap: heroRugBump,
+        bumpScale: 0.025,
+        roughness: 0.94,
+        metalness: 0.0,
+      });
+
+      const rugMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+          rugRadius,
+          rugRadius * 1.03,
+          rugThickness,
+          56,
+        ),
+        rugMat,
+      );
+      rugMesh.position.set(rugX, floorTopY - 0.004 + rugThickness / 2, rugZ);
+      rugMesh.receiveShadow = true;
+      loungeGroup.add(rugMesh);
+
+      const rimMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(rugRadius + 0.01, 0.024, 10, 56),
+        new THREE.MeshStandardMaterial({
+          color: "#d98ca9",
+          roughness: 0.85,
+          metalness: 0.15,
+        }),
+      );
+      rimMesh.rotation.x = Math.PI / 2;
+      rimMesh.position.set(rugX, floorTopY + rugThickness - 0.004, rugZ);
+      loungeGroup.add(rimMesh);
+
+      const rugTopY = floorTopY + rugThickness - 0.004;
+
+      const createModeledBeanBag = ({
+        radiusX = 0.88,
+        radiusZ = 0.82,
+        height = 0.68,
+        color = "#f28cb0",
+        x,
+        z,
+        yaw = Math.PI / 2,
+      }) => {
+        const bagGroup = new THREE.Group();
+        bagGroup.name = "BeanBagSacoIsopor";
+
+        const fabricMat = new THREE.MeshStandardMaterial({
+          color,
+          roughness: 0.88,
+          metalness: 0.02,
+        });
+
+        const geo = new THREE.SphereGeometry(1, 48, 36);
+        const pos = geo.attributes.position;
+        const v = new THREE.Vector3();
+
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+
+          let px = v.x * radiusX;
+          let pz = v.z * radiusZ;
+          let py = (v.y + 1) * 0.5 * height;
+
+          if (py < height * 0.25) {
+            const baseFactor = 1 - py / (height * 0.25);
+            const radialDist = Math.hypot(v.x, v.z);
+            py -= baseFactor * 0.035 * Math.max(0, 1 - radialDist);
+          }
+
+          const backFactor = Math.max(0, -v.z);
+          const seatFactor = Math.max(
+            0,
+            1 - Math.hypot(v.x * 1.15, (v.z - 0.15) * 1.1),
+          );
+          const midHeightMask = Math.sin(Math.min(1, py / height) * Math.PI);
+
+          py += backFactor * backFactor * 0.24 * (py / height);
+          py -= seatFactor * midHeightMask * 0.17;
+
+          const rimPush = Math.sin((py / height) * Math.PI) * 0.11;
+          px += v.x * rimPush;
+          pz += v.z * rimPush;
+
+          const ripple =
+            Math.sin(v.x * 7 + v.y * 5) * 0.012 +
+            Math.cos(v.z * 8 - v.y * 6) * 0.012;
+          px += v.x * ripple;
+          pz += v.z * ripple;
+
+          pos.setXYZ(i, px, Math.max(0, py), pz);
+        }
+
+        geo.computeVertexNormals();
+
+        const bagMesh = new THREE.Mesh(geo, fabricMat);
+        bagMesh.castShadow = true;
+        bagMesh.receiveShadow = true;
+        bagGroup.add(bagMesh);
+
+        const seamRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.12, 0.016, 10, 24),
+          new THREE.MeshStandardMaterial({
+            color: "#c45b82",
+            roughness: 0.75,
+          }),
+        );
+        seamRing.rotation.x = Math.PI / 2;
+        seamRing.position.set(0, height * 0.96, -radiusZ * 0.42);
+        bagGroup.add(seamRing);
+
+        bagGroup.position.set(x, rugTopY - 0.012, z);
+        bagGroup.rotation.y = yaw;
+        return bagGroup;
+      };
+
+      const heroBeanBag = createModeledBeanBag({
+        radiusX: 0.92,
+        radiusZ: 0.86,
+        height: 0.72,
+        color: "#f28cb0",
+        x: rugX + 0.15,
+        z: rugZ,
+        yaw: Math.PI / 2,
+      });
+
+      loungeGroup.add(heroBeanBag);
+      wingGroup.add(loungeGroup);
+    };
+
+    buildCentralRugAndBeanBag();
+
+    const createSlidingDoor = window.ExpoComponents?.createSlidingDoor;
+    const virgemDoor = createSlidingDoor
+      ? createSlidingDoor({
+          THREE,
+          width: portalWidth,
+          height: portalHeight,
+          x: eastWallX,
+          y: 0.02,
+          z: centerZ,
+          rotY: Math.PI / 2,
+          trackExtension: 1.4,
+          glassOpacity: 0.52,
+          proximityOpen: true,
+          oneWay: false,
+          triggerRadius: 5.0,
+          unlocked: true,
+          alwaysGreen: false,
+          showIndicator: true,
+          twinSides: true,
+          wallGap: 0.24,
+        })
+      : null;
+
+    if (virgemDoor?.group) {
+      wingGroup.add(virgemDoor.group);
+    }
+
+    let elapsed = 0;
+
+    const update = (dt, activeCamera) => {
+      const safeDt = typeof dt === "number" && Number.isFinite(dt) ? dt : 0.016;
+      elapsed += safeDt;
+
+      if (discoBallPivot) {
+        discoBallPivot.rotation.y += safeDt * 0.75;
+        discoBallPivot.rotation.z = Math.sin(elapsed * 0.6) * 0.04;
+      }
+
+      for (let i = 0; i < discoFacetEntries.length; i++) {
+        const entry = discoFacetEntries[i];
+        const wave = Math.sin(elapsed * entry.freq + entry.phase);
+        const gate = Math.sin(elapsed * entry.burstFreq + entry.phase * 1.7);
+        const blink = wave > 0.35 && gate > 0 ? 1 : 0;
+        entry.mat.emissiveIntensity = 0.35 + blink * 2.4;
+      }
+
+      const cam = activeCamera || camera || scene?.camera;
+      if (virgemDoor?.update && cam?.position) {
+        virgemDoor.update(safeDt, cam.position);
+      }
+    };
+
+    wingGroup.userData.update = update;
+    window.ExpoComponents.updateVirgem = update;
+
+    if (!virgemGroup) {
+      scene.add(wingGroup);
+    }
+
+    return {
+      group: wingGroup,
+      door: virgemDoor,
+      update,
+    };
+  };
+</script>

@@ -8,6 +8,7 @@
     THREE,
     scene,
     edenGroup,
+    camera,
   }) => {
     const parent = edenGroup || scene;
     const installationsGroup = new THREE.Group();
@@ -18,18 +19,27 @@
     loader.setMeshoptDecoder(MeshoptDecoder);
 
     const stairUrl =
-      "https://raw.githubusercontent.com/venerfruet/galeria_threejs/main/escadaeden_final.glb";
+      "https://raw.githubusercontent.com/venerfruet/galeria_threejs/main/models/escadaeden_final.glb";
+    const audioFileName = "led_zepplin_stairway_to_heaven.mp3";
+    const audioUrl = stairUrl.replace(
+      /\/models\/[^/]+$/,
+      `/sounds/${audioFileName}`,
+    );
 
     const targetHeightMeters = 6.0;
     const centerX = 0;
-    const centerZ = -11.08;
+    const centerZ = -16.58;
+    const halfWidth = 18.0;
+    const edenDoorZ = -0.08;
 
-    // Iluminação focada na própria escultura-luminária dentro do salão escuro
-    const lampShadeLight = new THREE.PointLight("#ffd285", 9.0, 11.5, 1.75);
+    // Centro de referência do raio de atuação (atualizado após carregar o GLB)
+    const audioCenter = { x: centerX, z: centerZ };
+
+    const lampShadeLight = new THREE.PointLight("#ffd285", 9.0, 12.5, 1.75);
     lampShadeLight.position.set(centerX, 4.6, centerZ);
     installationsGroup.add(lampShadeLight);
 
-    const stairSelfGlowLight = new THREE.PointLight("#ffe5b4", 3.5, 7.5, 1.85);
+    const stairSelfGlowLight = new THREE.PointLight("#ffe5b4", 3.5, 8.5, 1.85);
     stairSelfGlowLight.position.set(centerX, 2.3, centerZ + 1.1);
     installationsGroup.add(stairSelfGlowLight);
 
@@ -91,6 +101,11 @@
         const boxCenter = new THREE.Vector3();
         finalBox.getCenter(boxCenter);
 
+        if (Number.isFinite(boxCenter.x) && Number.isFinite(boxCenter.z)) {
+          audioCenter.x = boxCenter.x;
+          audioCenter.z = boxCenter.z;
+        }
+
         const lampY = finalBox.max.y - (finalBox.max.y - finalBox.min.y) * 0.22;
         bulbMesh.position.set(boxCenter.x, lampY + 0.18, boxCenter.z);
         lampShadeLight.position.set(boxCenter.x, lampY, boxCenter.z);
@@ -104,10 +119,77 @@
       () => {},
     );
 
-    const update = (_dt, _camera) => {};
+    // Raio de atuação centralizado na escultura
+    const innerRadius = 3.5; // Volume máximo (1.0) perto da escultura
+    const outerRadius = 15.5; // Começa a subir ao entrar no raio após passar pela porta do Éden
+    const minInsideGain = 0.03; // Fio audível assim que passa da porta do Éden dentro do salão
+
+    let audioEl = null;
+    let shouldPlay = false;
+    let currentVol = 0;
+
+    const unlockAndStart = () => {
+      if (!audioEl) {
+        audioEl = new Audio(audioUrl);
+        audioEl.loop = true;
+        audioEl.preload = "auto";
+        audioEl.volume = 0;
+      }
+
+      shouldPlay = true;
+      if (audioEl.paused) {
+        audioEl.play().catch(() => {});
+      }
+    };
+
+    const computeTargetVolume = (camPos) => {
+      if (!shouldPlay || !audioEl) return 0;
+
+      // Só atua dentro do salão do Éden (após cruzar a porta em z = -0.08)
+      const withinEdenX = camPos.x >= -halfWidth && camPos.x <= halfWidth;
+      if (!withinEdenX || camPos.z > edenDoorZ) {
+        return 0;
+      }
+
+      const dist = Math.hypot(
+        camPos.x - audioCenter.x,
+        camPos.z - audioCenter.z,
+      );
+
+      if (dist <= innerRadius) {
+        return 1.0;
+      }
+
+      if (dist >= outerRadius) {
+        return minInsideGain;
+      }
+
+      const rawT = 1 - (dist - innerRadius) / (outerRadius - innerRadius);
+      const t = Math.max(0, Math.min(1, rawT));
+      const smooth = t * t * (3 - 2 * t);
+
+      return minInsideGain + smooth * (1.0 - minInsideGain);
+    };
+
+    const update = (dt, activeCamera) => {
+      if (!shouldPlay || !audioEl) return;
+
+      if (audioEl.paused) {
+        audioEl.play().catch(() => {});
+      }
+
+      const cam = activeCamera || camera || scene?.camera;
+      if (!cam?.position) return;
+
+      const targetVol = computeTargetVolume(cam.position);
+      const blend = Math.min(1, (dt || 0.016) * 8);
+      currentVol += (targetVol - currentVol) * blend;
+      audioEl.volume = Math.max(0, Math.min(1, currentVol));
+    };
 
     installationsGroup.userData.update = update;
     window.ExpoComponents.updateEdenInstallations = update;
+    window.ExpoComponents.unlockEdenAudio = unlockAndStart;
 
     return {
       group: installationsGroup,
